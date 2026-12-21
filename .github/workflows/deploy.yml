@@ -18,7 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     outputs:
-      pages_enabled: ${{ steps.pages.outcome == 'success' }}
+      pages_enabled: ${{ steps.pages_check.outputs.enabled }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,14 +34,20 @@ jobs:
         id: pages
         continue-on-error: true
         uses: actions/configure-pages@v5
+      - name: Record Pages status
+        id: pages_check
+        run: |
+          if [ "${{ steps.pages.outcome }}" = "success" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages is not enabled yet on this private repository. Build and tests passed; enable Pages (GitHub Actions) once public to publish automatically."
+          fi
       - name: Upload Pages artifact
-        if: steps.pages.outcome == 'success'
+        if: steps.pages_check.outputs.enabled == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-      - name: Pages disabled notice (private repo)
-        if: steps.pages.outcome != 'success'
-        run: echo "::notice::GitHub Pages is not enabled on this repository yet (private repo on free plan). Build & tests passed; enable Pages (Source: GitHub Actions) to publish automatically."
 
   deploy:
     environment:
@@ -49,7 +55,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
-    if: ${{ needs.build.outputs.pages_enabled == 'true' }}
+    if: needs.build.outputs.pages_enabled == 'true'
     steps:
       - name: Deploy to GitHub Pages
         id: deployment

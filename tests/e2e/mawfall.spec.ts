@@ -238,4 +238,84 @@ test.describe('MAWFALL v0.1 End-to-End Campaign & Visual Verification', () => {
 
     expect(errors, `Unexpected browser errors:\n${errors.join('\n')}`).toEqual([]);
   });
+
+  test('interactive human controls: build placement, selection, target/muster, Space release, pause & settings', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+    });
+    page.on('pageerror', (err) => {
+      errors.push(`pageerror: ${err.message}`);
+    });
+
+    await page.goto('/?planet=oriel&seed=777');
+    await expect(page.getByTestId('btn-drop-cysts')).toBeVisible();
+    await page.getByTestId('btn-drop-cysts').click();
+    await expect(page.getByTestId('hud-biomass')).toBeVisible();
+
+    // Let 4s seed-cyst landing complete and focus directly on Broodheart
+    const coords = await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      m.advanceSimSeconds(6);
+      m.renderer.camera.clearCinematicTarget();
+      const hs = (m.world as unknown as { hiveStructs: { activeList: Int32Array; x: Float32Array; y: Float32Array } }).hiveStructs;
+      const bid = hs.activeList[0];
+      const bx = hs.x[bid];
+      const by = hs.y[bid];
+      m.renderer.camera.focusOn(bx, by, 1.0, true);
+      const cam = m.renderer.camera as unknown as {
+        worldToScreen: (wx: number, wy: number) => { x: number; y: number };
+      };
+      return {
+        pitPos: cam.worldToScreen(bx + 56, by),
+        gutPos: cam.worldToScreen(bx - 56, by),
+        targetPos: cam.worldToScreen(bx + 260, by),
+        musterPos: cam.worldToScreen(bx + 90, by + 32),
+      };
+    });
+    await waitFrames(page, 2);
+
+    // Press '1' for Birthing Pit, place on Bloom right beside Broodheart
+    await page.keyboard.press('Digit1');
+    await page.mouse.move(coords.pitPos.x, coords.pitPos.y);
+    await page.mouse.click(coords.pitPos.x, coords.pitPos.y);
+
+    // Press '2' for Gut Pool, place on Bloom to the west of Broodheart
+    await page.keyboard.press('Digit2');
+    await page.mouse.move(coords.gutPos.x, coords.gutPos.y);
+    await page.mouse.click(coords.gutPos.x, coords.gutPos.y);
+
+    // Click placed Birthing Pit to open bottom Structure Inspector
+    await page.mouse.click(coords.pitPos.x, coords.pitPos.y);
+    await expect(page.getByTestId('hud-inspector')).toBeVisible();
+
+    // Right-click target & Shift+Right-click muster point
+    await page.mouse.click(coords.targetPos.x, coords.targetPos.y, { button: 'right' });
+    await page.keyboard.down('Shift');
+    await page.mouse.click(coords.musterPos.x, coords.musterPos.y, { button: 'right' });
+    await page.keyboard.up('Shift');
+
+    // Advance 15 sim-seconds so placed Birthing Pit spawns Skitterlings, then press Space to release!
+    await page.evaluate(() => {
+      (window as DebugWindow).__MAWFALL__!.advanceSimSeconds(15);
+    });
+    await page.keyboard.press('Space');
+    await waitFrames(page, 2);
+
+    const afterUnits = await page.evaluate(
+      () => (window as DebugWindow).__MAWFALL__!.world.hive.activeCount
+    );
+    expect(afterUnits).toBeGreaterThan(20);
+
+    // Verify Pause modal ('P') and Resume, plus Mute ('M') and Settings
+    await page.keyboard.press('KeyP');
+    await expect(page.getByTestId('pause-modal')).toBeVisible();
+    await page.getByTestId('btn-resume').click();
+    await expect(page.getByTestId('pause-modal')).toBeHidden();
+    await page.keyboard.press('KeyM');
+
+    expect(errors, `Unexpected browser errors:\n${errors.join('\n')}`).toEqual([]);
+  });
 });

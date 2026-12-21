@@ -320,6 +320,83 @@ body.reduce-motion *::after {
   min-width: 2em;
 }
 
+.btn-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.25;
+  color: #141a06;
+  background: linear-gradient(180deg, #e5ff6e, var(--accent-acid));
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 0 10px rgba(215, 255, 58, 0.32);
+}
+
+.btn-badge.done {
+  color: var(--accent-acid);
+  background: rgba(215, 255, 58, 0.16);
+  border-color: rgba(215, 255, 58, 0.52);
+  box-shadow: none;
+}
+
+/* Bilingual EN / ES pill toggle (Title Screen, Galaxy Map, Settings) */
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(10, 16, 20, 0.88);
+  border: 1px solid rgba(255, 46, 136, 0.34);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 194, 221, 0.08);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+
+.lang-toggle button,
+.lang-toggle .btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 4px 11px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.78em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.lang-toggle button:hover:not(.active),
+.lang-toggle .btn:hover:not(.active) {
+  color: var(--text-primary);
+  background: rgba(255, 46, 136, 0.14);
+  border-color: rgba(255, 46, 136, 0.28);
+  box-shadow: none;
+}
+
+.lang-toggle button.active,
+.lang-toggle .btn.active,
+.lang-toggle button.active:hover,
+.lang-toggle .btn.active:hover {
+  background: linear-gradient(180deg, rgba(255, 46, 136, 0.44), rgba(146, 18, 76, 0.64));
+  border-color: rgba(255, 194, 221, 0.56);
+  color: #fff6fa;
+  box-shadow: 0 0 12px rgba(255, 46, 136, 0.38);
+}
+
 .hotkey-pill {
   display: inline-flex;
   align-items: center;
@@ -459,7 +536,106 @@ body.reduce-motion *::after {
 .hud-top-group {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
+}
+
+.hud-icon-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#hud-btn-controls.active {
+  background: rgba(255, 46, 136, 0.32);
+  border-color: var(--accent-glow);
+  color: #fff6fa;
+  box-shadow: 0 0 12px rgba(255, 46, 136, 0.42);
+}
+
+/* Floating ? Controls Quick-Reference Popover */
+.controls-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(504px, 92vw);
+  padding: 11px 14px 10px;
+  z-index: 85;
+  background: rgba(10, 14, 16, 0.96);
+  border-color: rgba(255, 46, 136, 0.42);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.78);
+  pointer-events: auto;
+}
+
+.controls-popover.hidden {
+  display: none;
+}
+
+.controls-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.controls-popover-title {
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-core);
+  margin-right: 8px;
+}
+
+.controls-popover-sub {
+  font-size: 0.76em;
+  color: var(--text-secondary);
+}
+
+.controls-close-btn {
+  padding: 0.2em 0.52em;
+  font-size: 0.76em;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 14px;
+}
+
+.control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 0.8em;
+}
+
+.control-row .hotkey-pill {
+  flex-shrink: 0;
+  font-size: 0.78em;
+  padding: 1px 6px;
+}
+
+.control-label {
+  color: var(--text-primary);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.controls-popover-footer {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.72em;
+  color: var(--text-secondary);
+  text-align: right;
 }
 
 .hud-stat {
@@ -688,7 +864,7 @@ body.reduce-motion *::after {
   position: absolute;
   top: 60px;
   left: 10px;
-  width: min(350px, 32vw);
+  width: min(330px, 28vw);
   max-height: calc(100vh - 330px);
   overflow: hidden;
   display: flex;
@@ -805,10 +981,162 @@ body.reduce-motion *::after {
   line-height: 1.28;
 }
 
+/* Interactive 7-Step Tutorial Banner & Pulsing HUD Highlights */
+.tutorial-banner {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, 52vw);
+  max-width: min(560px, 56vw);
+  padding: 8px 13px 9px;
+  border-radius: 7px;
+  background: linear-gradient(155deg, rgba(24, 15, 28, 0.90), rgba(9, 13, 16, 0.92));
+  border: 1px solid rgba(255, 176, 32, 0.36);
+  border-left: 3.5px solid var(--accent-glow);
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.62),
+    0 0 22px rgba(255, 46, 136, 0.18),
+    inset 3px 0 12px -4px rgba(255, 176, 32, 0.45);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  z-index: 29;
+}
+
+.tutorial-banner.hidden {
+  display: none;
+}
+
+.tutorial-banner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.tutorial-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tutorial-banner-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tutorial-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.74em;
+  font-weight: 700;
+  color: #ffe2a8;
+  background: linear-gradient(135deg, rgba(255, 46, 136, 0.34), rgba(255, 176, 32, 0.24));
+  border: 1px solid rgba(255, 176, 32, 0.52);
+  flex-shrink: 0;
+}
+
+.tutorial-title {
+  font-size: 0.9em;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tutorial-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.tutorial-pip {
+  width: 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background 180ms ease, box-shadow 180ms ease;
+}
+
+.tutorial-pip.done {
+  background: var(--accent-acid);
+}
+
+.tutorial-pip.current {
+  background: linear-gradient(90deg, var(--accent-glow), var(--accent-hazard));
+  box-shadow: 0 0 8px rgba(255, 46, 136, 0.75);
+}
+
+.tutorial-hotkey {
+  color: #fff2d6;
+  background: rgba(255, 176, 32, 0.20);
+  border-color: rgba(255, 176, 32, 0.58);
+}
+
+.tutorial-skip-btn {
+  pointer-events: auto;
+  padding: 2px 7px;
+  font-size: 0.7em;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.tutorial-instruction {
+  font-size: 0.84em;
+  color: #ddd6c7;
+  line-height: 1.32;
+}
+
+@keyframes tutorialPulse {
+  0%, 100% {
+    border-color: var(--accent-glow);
+    box-shadow:
+      0 0 0 1px rgba(255, 46, 136, 0.85),
+      0 0 14px rgba(255, 46, 136, 0.55),
+      0 0 24px rgba(255, 176, 32, 0.25);
+  }
+  50% {
+    border-color: var(--accent-hazard);
+    box-shadow:
+      0 0 0 2px rgba(255, 176, 32, 0.95),
+      0 0 22px rgba(255, 46, 136, 0.78),
+      0 0 32px rgba(255, 176, 32, 0.55);
+  }
+}
+
+.tutorial-highlight {
+  position: relative;
+  border-color: var(--accent-hazard) !important;
+  box-shadow:
+    0 0 0 2px rgba(255, 176, 32, 0.88),
+    0 0 18px rgba(255, 46, 136, 0.65) !important;
+  animation: tutorialPulse 1.35s ease-in-out infinite;
+  z-index: 2;
+}
+
+body.reduce-motion .tutorial-highlight {
+  animation: none !important;
+  border-color: var(--accent-hazard) !important;
+  box-shadow:
+    0 0 0 2px rgba(255, 176, 32, 0.92),
+    0 0 14px rgba(255, 46, 136, 0.55) !important;
+}
+
 /* Dramatic Release Banner ("4,812 RELEASED") */
 .release-banner {
   position: absolute;
-  top: 122px;
+  top: 138px;
   left: 50%;
   transform: translateX(-50%) scale(0.92);
   padding: 8px 24px;
@@ -860,9 +1188,9 @@ body.reduce-motion *::after {
   bottom: 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  width: 184px;
+  gap: 5px;
+  padding: 7px;
+  width: 168px;
   z-index: 26;
 }
 
@@ -879,9 +1207,9 @@ body.reduce-motion *::after {
 .build-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   width: 100%;
-  padding: 7px 8px;
+  padding: 6px 7px;
   border-radius: 5px;
   border: 1px solid rgba(143, 163, 160, 0.24);
   background: rgba(16, 28, 32, 0.84);
@@ -935,31 +1263,31 @@ body.reduce-motion *::after {
 
 .hud-right-dock {
   position: absolute;
-  top: 60px;
+  top: 58px;
   right: 10px;
-  width: 268px;
+  width: 264px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: calc(100vh - 270px);
+  gap: 7px;
+  max-height: calc(100vh - 246px);
   pointer-events: none;
   z-index: 26;
 }
 
 .muster-panel {
-  padding: 9px 10px;
+  padding: 8px 9px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   flex: 0 0 auto;
 }
 
 .adapt-panel {
-  padding: 9px 10px;
+  padding: 7px 9px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  flex: 1 1 auto;
+  gap: 5px;
+  flex: 0 1 auto;
   min-height: 0;
   overflow: hidden;
 }
@@ -995,14 +1323,21 @@ body.reduce-motion *::after {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 4px;
   padding: 4px 7px;
   border-radius: 4px;
   border: 1px solid rgba(143, 163, 160, 0.22);
   background: rgba(15, 26, 30, 0.82);
   color: var(--text-primary);
-  font-size: 0.82em;
+  font-size: 0.8em;
   cursor: pointer;
   transition: border-color 120ms ease, background 120ms ease;
+}
+
+.strain-chip-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .strain-chip:hover:not(:disabled) {
@@ -1057,7 +1392,7 @@ body.reduce-motion *::after {
 .adapt-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   overflow-y: auto;
   flex: 1 1 auto;
   min-height: 0;
@@ -1068,13 +1403,19 @@ body.reduce-motion *::after {
 }
 
 .adapt-row {
-  padding: 6px 7px;
+  padding: 5px 7px;
   border-radius: 5px;
   background: rgba(14, 22, 26, 0.78);
   border: 1px solid rgba(143, 163, 160, 0.18);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  cursor: help;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.adapt-row:hover {
+  border-color: rgba(255, 194, 221, 0.34);
 }
 
 .adapt-row.evolve-ready {
@@ -1086,30 +1427,38 @@ body.reduce-motion *::after {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
 }
 
 .adapt-name-wrap {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.84em;
+  gap: 4px;
+  font-size: 0.81em;
   font-weight: 600;
+  min-width: 0;
+}
+
+.adapt-name-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .adapt-pips {
   display: inline-flex;
   gap: 3px;
+  flex-shrink: 0;
 }
 
 .adapt-pip {
-  width: 14px;
-  height: 13px;
+  width: 13px;
+  height: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 2px;
-  font-size: 0.68em;
+  font-size: 0.65em;
   font-weight: 700;
   background: rgba(255, 255, 255, 0.06);
   color: var(--text-secondary);
@@ -1144,20 +1493,16 @@ body.reduce-motion *::after {
 
 .adapt-insight-text {
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.72em;
+  font-size: 0.7em;
   color: var(--text-secondary);
-}
-
-.adapt-desc {
-  font-size: 0.74em;
-  color: var(--text-secondary);
+  flex-shrink: 0;
 }
 
 .btn-evolve {
   width: 100%;
-  margin-top: 2px;
-  padding: 0.38em 0.6em;
-  font-size: 0.78em;
+  margin-top: 1px;
+  padding: 0.32em 0.55em;
+  font-size: 0.75em;
   animation: evolvePulse 1.3s ease-in-out infinite;
 }
 

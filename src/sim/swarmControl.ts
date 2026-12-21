@@ -164,6 +164,9 @@ export function setWaveTarget(
   world.targetX = tx;
   world.targetY = ty;
   world.targetStructId = resolvedStruct;
+  if (world.phase === 'play') {
+    world.playerSetTargetTick = world.tick;
+  }
 
   // Redirect active waves so player can steer live pushes dynamically
   const waves = world.waves;

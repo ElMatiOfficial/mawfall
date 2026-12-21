@@ -89,12 +89,14 @@ export const VOICE_LINES: Record<VoiceMoment, VoiceEntry> = {
 };
 
 export const PLANET_LANDING_COMMS: Record<PlanetId, string> = {
+  tutorial: '[CINDER-ZERO 05:40] Bio-bloom west of the relay clearing. Keep Outpost Relay hot until Oriel answers.',
   oriel: '[ORIEL AG 06:12] Lights over the high barley. Probably meteor season. Will advise.',
   rimeholt: '[RIMEHOLT WATCH 04:08] Falling sparks west of the wall. No beacon transponders. Wake the Guard.',
   vitrine: '[VITRINE LANCE 19:44] Atmospheric entry past the eastern glass rim. All prism batteries to standby.',
 };
 
 export const PLANET_HUSH_COMMS: Record<PlanetId, string> = {
+  tutorial: '[MERIDIAN RELAY] Cinder-Zero, respond. Outpost Relay lost — //STATIC//',
   oriel: '[MERIDIAN RELAY] Oriel, respond. Oriel. //STATIC//',
   rimeholt: '[MERIDIAN RELAY] Rimeholt ridge uplink lost — carrier drowned in low-band — //STATIC//',
   vitrine: '[MERIDIAN RELAY] Vitrine relay fading — harmonic interference across all — //STATIC//',
@@ -105,6 +107,7 @@ export function formatVictoryLine(planetName: string): string {
 }
 
 export const COMMANDERS = {
+  tutorial: 'Relay-Warden Halen Voss',
   oriel: 'Warden-Magistrate Ysolde Fenn',
   rimeholt: 'Foreman-Marshal Ivo Halvard',
   vitrine: 'Lancer-Prime Seren Vale',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ADAPTATION_COSTS, ADAPTATION_THRESHOLDS } from '../../src/data/adaptations';
 import { DEF_STRUCTURES } from '../../src/data/defenders';
+import { getPlanet, PLANET_LIST } from '../../src/data/planets/index';
 import { STRAINS } from '../../src/data/strains';
 import { ECONOMY_CONFIG, HIVE_STRUCTURES } from '../../src/data/structures';
 import {
@@ -64,6 +65,8 @@ import {
   findDefStructAt,
   findDefUnitAt,
   findHiveStructAt,
+  getAdaptationCost,
+  getAdaptationThreshold,
   getMusterCounts,
   loadPlanet,
   recallAllWaves,
@@ -72,7 +75,10 @@ import {
   setAutoRelease,
   setWaveTarget,
   stepGameplayTick,
+  TUTORIAL_STEP_COUNT,
+  TUTORIAL_STEPS,
 } from '../../src/sim/simulation';
+import { TUTORIAL_EVOLVE_COST, TUTORIAL_INSIGHT_THRESHOLD } from '../../src/sim/tutorial';
 import { createDefaultBonuses, SimWorld } from '../../src/sim/world';
 
 function createCleanPlayWorld(seed = 1001): SimWorld {
@@ -1018,5 +1024,174 @@ describe('Full Oriel 300-tick gameplay determinism hash verification', () => {
     expect(ta.hiveCount).toBe(tb.hiveCount);
     expect(ta.defUnitCount).toBe(tb.defUnitCount);
     expect(ta.flowCacheHits).toBe(tb.flowCacheHits);
+  });
+});
+
+describe('Interactive Tutorial (Cinder-Zero) 7-step progression & campaign threshold invariance', () => {
+  it('progresses monotonically through all 7 steps (pit -> gut -> release -> target -> spire -> evolve -> consume -> victory)', () => {
+    expect(TUTORIAL_STEP_COUNT).toBe(7);
+    expect(TUTORIAL_STEPS).toEqual([
+      'pit',
+      'gut',
+      'release',
+      'target',
+      'spire',
+      'evolve',
+      'consume',
+    ]);
+    // Act I campaign planet list must remain untouched (Oriel, Rimeholt, Vitrine only)
+    expect(PLANET_LIST.map((p) => p.id)).toEqual(['oriel', 'rimeholt', 'vitrine']);
+    expect(getPlanet('tutorial').isTutorial).toBe(true);
+
+    const w = new SimWorld();
+    loadPlanet(w, 'tutorial', 2026);
+    expect(w.phase).toBe('landing');
+    expect(w.tutorialStep).toBe(0);
+    expect(w.totalStrongholds).toBe(1);
+    expect(w.totalUplinks).toBe(1);
+
+    // Verify tutorial structure HP overrides & absence of Scorch Silos / Mortars / Landing Pads
+    let strongholdId = -1;
+    let redoubtId = -1;
+    let uplinkId = -1;
+    for (let i = 0; i < w.defStructs.activeCount; i++) {
+      const sid = w.defStructs.activeList[i];
+      const k = w.defStructs.kind[sid];
+      if (k === DefStructId.Stronghold) strongholdId = sid;
+      else if (k === DefStructId.Redoubt) redoubtId = sid;
+      else if (k === DefStructId.Uplink) uplinkId = sid;
+      expect(k).not.toBe(DefStructId.ScorchSilo);
+      expect(k).not.toBe(DefStructId.Mortar);
+      expect(k).not.toBe(DefStructId.LandingPad);
+    }
+    expect(strongholdId).toBeGreaterThanOrEqual(0);
+    expect(redoubtId).toBeGreaterThanOrEqual(0);
+    expect(uplinkId).toBeGreaterThanOrEqual(0);
+    expect(w.defStructs.hp[strongholdId]).toBe(6500);
+    expect(w.defStructs.maxHp[strongholdId]).toBe(6500);
+    expect(w.defStructs.hp[redoubtId]).toBe(700);
+    expect(w.defStructs.maxHp[redoubtId]).toBe(700);
+
+    // Verify open, unblocked east-west attack lane (no Water or Rock in nx: 0.20..0.68, ny: 0.30..0.70)
+    for (let ty = Math.floor(0.30 * 160); ty <= Math.floor(0.70 * 160); ty++) {
+      for (let tx = Math.floor(0.20 * 256); tx <= Math.floor(0.68 * 256); tx++) {
+        const t = w.terrain[tileIdx(tx, ty)];
+        expect(t).not.toBe(TerrainId.Water);
+        expect(t).not.toBe(TerrainId.Rock);
+      }
+    }
+
+    // Land at West Clearing -> 260 starting biomass, Oriel activeHint disabled
+    selectLandingZone(w, 0, true);
+    expect(w.phase).toBe('play');
+    expect(w.biomass).toBe(ECONOMY_CONFIG.startingBiomass + 60);
+    expect(w.tutorialStep).toBe(0);
+    expect(w.activeHint).toBeNull();
+
+    const broodId = w.hiveStructs.activeList[0];
+    const btx = w.hiveStructs.tileX[broodId];
+    const bty = w.hiveStructs.tileY[broodId];
+
+    // Step 0 ('pit'): root a Birthing Pit
+    const pitId = placeStructure(w, HiveStructId.BirthingPit, btx - 3, bty, StrainId.Skitterling);
+    expect(pitId).toBeGreaterThanOrEqual(0);
+    w.step();
+    expect(w.tutorialStep).toBe(1); // 'gut'
+    expect(w.activeHint).toBeNull();
+
+    // Step 1 ('gut'): sink a Gut Pool
+    const gutId = placeStructure(w, HiveStructId.GutPool, btx, bty + 5);
+    expect(gutId).toBeGreaterThanOrEqual(0);
+    w.step();
+    expect(w.tutorialStep).toBe(2); // 'release'
+
+    // Step 2 ('release'): wait for first Skitterling batch (~4.1s) then release wave
+    for (let t = 0; t < Math.ceil(4.2 * TICK_RATE); t++) {
+      w.step();
+    }
+    expect(w.hive.activeCount).toBeGreaterThanOrEqual(10);
+    expect(releaseWave(w)).toBeGreaterThan(0);
+    w.step();
+    expect(w.tutorialStep).toBe(3); // 'target'
+
+    // Step 3 ('target'): aim wave at the Redoubt
+    setWaveTarget(w, w.defStructs.x[redoubtId], w.defStructs.y[redoubtId], redoubtId);
+    expect(w.playerSetTargetTick).toBeGreaterThan(0);
+    w.step();
+    expect(w.tutorialStep).toBe(4); // 'spire'
+
+    // Step 4 ('spire'): place ONE Choir Spire on the northeast edge of starter Bloom -> immediately Hushes Uplink!
+    const spireId = placeStructure(w, HiveStructId.ChoirSpire, btx + 7, bty - 3);
+    expect(spireId).toBeGreaterThanOrEqual(0);
+    w.step();
+    expect(w.tutorialStep).toBe(5); // 'evolve'
+    expect(w.defStructs.jammed[uplinkId]).toBe(1);
+    expect(w.unJammedUplinks).toBe(0);
+
+    // Step 5 ('evolve'): verify lowered tutorial Rank I thresholds & 8s grace grant
+    expect(getAdaptationThreshold(w, 0)).toBe(TUTORIAL_INSIGHT_THRESHOLD);
+    expect(getAdaptationCost(w, 0)).toBe(TUTORIAL_EVOLVE_COST);
+    expect(getAdaptationThreshold(w, 1)).toBe(ADAPTATION_THRESHOLDS[1]);
+    expect(getAdaptationCost(w, 1)).toBe(ADAPTATION_COSTS[1]);
+
+    for (let t = 0; t < 8 * TICK_RATE + 2; t++) {
+      w.step();
+    }
+    expect(w.insight[DamageType.Kinetic]).toBeGreaterThanOrEqual(TUTORIAL_INSIGHT_THRESHOLD);
+    if (w.biomass < TUTORIAL_EVOLVE_COST) debugAddBiomass(w, TUTORIAL_EVOLVE_COST);
+    expect(canEvolveAdaptation(w, DamageType.Kinetic)).toBe(true);
+
+    const bioBeforeEvolve = w.biomass;
+    expect(evolveAdaptation(w, DamageType.Kinetic)).toBe(true);
+    expect(w.adaptationRank[DamageType.Kinetic]).toBe(1);
+    expect(w.biomass).toBeCloseTo(bioBeforeEvolve - TUTORIAL_EVOLVE_COST, 4);
+    w.step();
+    expect(w.tutorialStep).toBe(6); // 'consume'
+    expect(w.activeHint).toBeNull();
+
+    // Step 6 ('consume'): destroy Relay Bastion Stronghold -> Silence -> Victory!
+    w.defStructs.kill(strongholdId);
+    w.step();
+    expect(w.phase).toBe('silence');
+    for (let t = 0; t < 20 * TICK_RATE; t++) {
+      w.step();
+    }
+    expect(w.phase).toBe('victory');
+    expect(w.tutorialStep).toBe(6);
+
+    // Verify early insight grant on Step 5 when >= 5 units have been lost (no 8s wait needed)
+    const wLossGrant = new SimWorld();
+    loadPlanet(wLossGrant, 'tutorial', 2027);
+    selectLandingZone(wLossGrant, 0, true);
+    wLossGrant.tutorialStep = 5;
+    wLossGrant.tutorialStepEnteredTick = wLossGrant.tick;
+    wLossGrant.stats.totalLost = 5;
+    wLossGrant.step();
+    expect(wLossGrant.insight[DamageType.Kinetic]).toBe(TUTORIAL_INSIGHT_THRESHOLD);
+  });
+
+  it('keeps Oriel, Rimeholt, and Vitrine adaptation thresholds & costs 100% unchanged', () => {
+    const campaignPlanets = ['oriel', 'rimeholt', 'vitrine'] as const;
+    for (const pid of campaignPlanets) {
+      const w = new SimWorld();
+      loadPlanet(w, pid, 505);
+      selectLandingZone(w, 0, true);
+      expect(w.tutorialStep).toBe(-1);
+      expect(w.biomass).toBe(ECONOMY_CONFIG.startingBiomass);
+
+      for (let rank = 0; rank < 3; rank++) {
+        expect(getAdaptationThreshold(w, rank)).toBe(ADAPTATION_THRESHOLDS[rank]);
+        expect(getAdaptationCost(w, rank)).toBe(ADAPTATION_COSTS[rank]);
+      }
+
+      // Tutorial threshold (35 insight / 50 B) must NOT unlock evolution on campaign worlds
+      w.insight[DamageType.Kinetic] = TUTORIAL_INSIGHT_THRESHOLD;
+      w.biomass = TUTORIAL_EVOLVE_COST;
+      expect(canEvolveAdaptation(w, DamageType.Kinetic)).toBe(false);
+
+      w.insight[DamageType.Kinetic] = ADAPTATION_THRESHOLDS[0];
+      w.biomass = ADAPTATION_COSTS[0];
+      expect(canEvolveAdaptation(w, DamageType.Kinetic)).toBe(true);
+    }
   });
 });

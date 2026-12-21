@@ -204,6 +204,9 @@ export class SimWorld {
   siloCountdownSec = -1;
   lastReleaseCount = 0;
   lastReleaseTick = -1;
+  playerSetTargetTick = -1;
+  tutorialStep = -1;
+  tutorialStepEnteredTick = 0;
   activeHint: string | null = null;
   shownHints: Set<string> = new Set();
 
@@ -353,6 +356,9 @@ export class SimWorld {
     this.siloCountdownSec = -1;
     this.lastReleaseCount = 0;
     this.lastReleaseTick = -1;
+    this.playerSetTargetTick = -1;
+    this.tutorialStep = -1;
+    this.tutorialStepEnteredTick = 0;
     this.activeHint = null;
     this.shownHints.clear();
 

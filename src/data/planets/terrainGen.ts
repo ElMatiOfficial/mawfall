@@ -4,6 +4,7 @@ import { DEF_STRUCTURES } from '../defenders';
 import { ECONOMY_CONFIG } from '../structures';
 import { ORIEL_PLANET } from './oriel';
 import { RIMEHOLT_PLANET } from './rimeholt';
+import { TUTORIAL_PLANET } from './tutorial';
 import { VITRINE_PLANET } from './vitrine';
 
 function hash2D(ix: number, iy: number, seed: number): number {
@@ -341,8 +342,70 @@ function generateVitrine(terrain: Uint8Array, seed: number): void {
   }
 }
 
+function generateTutorial(terrain: Uint8Array, seed: number): void {
+  for (let y = 0; y < MAP_H; y++) {
+    const ny = y / MAP_H;
+    const row = y * MAP_W;
+    for (let x = 0; x < MAP_W; x++) {
+      const nx = x / MAP_W;
+      const n1 = fbm2D(nx * 8.0, ny * 5.5, seed + 29);
+      const n2 = fbm2D(nx * 16.0 + 3.1, ny * 11.0 - 1.7, seed + 83);
+
+      let t: TerrainType = TerrainId.Meadow;
+
+      const inMainCorridor = nx >= 0.18 && nx <= 0.70 && ny >= 0.28 && ny <= 0.72;
+      const inOuterRim = nx < 0.10 || nx > 0.82 || ny < 0.14 || ny > 0.86;
+
+      if (inMainCorridor) {
+        // Bright open agri-meadow with golden barley strips and orchard clusters — zero blocking water/rock
+        if (n1 > 0.56) {
+          t = TerrainId.Field;
+        } else if (n2 > 0.66 && (ny < 0.42 || ny > 0.58)) {
+          t = TerrainId.Orchard;
+        } else {
+          t = TerrainId.Meadow;
+        }
+      } else if (inOuterRim) {
+        // Soft sunlit woodland border framing the training valley
+        t = n1 > 0.42 ? TerrainId.Forest : n2 > 0.55 ? TerrainId.Orchard : TerrainId.Meadow;
+      } else {
+        // Rolling outer fields, orchards, and light groves
+        if (n1 > 0.66) {
+          t = TerrainId.Forest;
+        } else if (n1 > 0.46) {
+          t = TerrainId.Field;
+        } else if (n2 > 0.62) {
+          t = TerrainId.Orchard;
+        } else {
+          t = TerrainId.Meadow;
+        }
+      }
+
+      terrain[row + x] = t;
+    }
+  }
+
+  // Lush orchard groves framing the West Clearing for rapid early Gut Pool harvest
+  paintDisc(terrain, 0.20 * MAP_W, 0.58 * MAP_H, 7.5, TerrainId.Orchard);
+  paintDisc(terrain, 0.25 * MAP_W, 0.60 * MAP_H, 6.5, TerrainId.Orchard);
+  paintDisc(terrain, 0.21 * MAP_W, 0.39 * MAP_H, 6.5, TerrainId.Orchard);
+
+  // Golden barley fields sweeping around the clearing and east lane
+  paintDisc(terrain, 0.26 * MAP_W, 0.50 * MAP_H, 8.0, TerrainId.Field);
+  paintDisc(terrain, 0.38 * MAP_W, 0.52 * MAP_H, 9.0, TerrainId.Field);
+  paintDisc(terrain, 0.46 * MAP_W, 0.44 * MAP_H, 8.0, TerrainId.Field);
+
+  // Clear flat sunlit ground around the landing zone, Uplink, Redoubt, and Stronghold
+  paintDisc(terrain, 0.24 * MAP_W, 0.50 * MAP_H, 6.5, TerrainId.Meadow);
+  paintDisc(terrain, 0.295 * MAP_W, 0.44 * MAP_H, 5.0, TerrainId.Meadow);
+  paintDisc(terrain, 0.52 * MAP_W, 0.50 * MAP_H, 6.0, TerrainId.Meadow);
+  paintDisc(terrain, 0.62 * MAP_W, 0.50 * MAP_H, 9.0, TerrainId.Meadow);
+}
+
 function getPlanetDef(planetId: PlanetId): PlanetDef {
   switch (planetId) {
+    case 'tutorial':
+      return TUTORIAL_PLANET;
     case 'oriel':
       return ORIEL_PLANET;
     case 'rimeholt':
@@ -354,6 +417,7 @@ function getPlanetDef(planetId: PlanetId): PlanetDef {
 
 function getFallbackGround(planetId: PlanetId): TerrainType {
   switch (planetId) {
+    case 'tutorial':
     case 'oriel':
       return TerrainId.Meadow;
     case 'rimeholt':
@@ -423,6 +487,9 @@ export function generatePlanetTerrain(
 ): void {
   const s = seed | 0;
   switch (planetId) {
+    case 'tutorial':
+      generateTutorial(terrainOut, s);
+      break;
     case 'oriel':
       generateOriel(terrainOut, s);
       break;

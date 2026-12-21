@@ -275,6 +275,7 @@ export function bakeTerrainCanvas(
   floraMax: Float32Array,
   seed: number
 ): HTMLCanvasElement {
+  const biomePlanet: PlanetId = planetId === 'tutorial' ? 'oriel' : planetId;
   const canvas = document.createElement('canvas');
   canvas.width = TERRAIN_TEX_W;
   canvas.height = TERRAIN_TEX_H;
@@ -304,7 +305,7 @@ export function bakeTerrainCanvas(
       const fMax = floraMax[tileIdx];
       const floraRatio = fMax > 0 ? Math.min(1, fMax / 60) : 0;
 
-      sampleTerrainColor(planetId, t, px, py, floraRatio, nLow, nHigh, seed, colA);
+      sampleTerrainColor(biomePlanet, t, px, py, floraRatio, nLow, nHigh, seed, colA);
       let r = colA[0];
       let g = colA[1];
       let b = colA[2];
@@ -323,7 +324,7 @@ export function bakeTerrainCanvas(
           if (blend > 0.01) {
             const nfMax = floraMax[ny * MAP_W + nx];
             sampleTerrainColor(
-              planetId,
+              biomePlanet,
               nt,
               px,
               py,
@@ -349,7 +350,7 @@ export function bakeTerrainCanvas(
 
         if ((upEmpty && fy < 0.42) || (leftEmpty && fx < 0.42)) {
           // Top-left crisp rim highlight
-          const hi = planetId === 'vitrine' ? 58 : 44;
+          const hi = biomePlanet === 'vitrine' ? 58 : 44;
           r += hi;
           g += hi;
           b += hi * 1.08;
@@ -369,7 +370,7 @@ export function bakeTerrainCanvas(
           const shadow = 0.68;
           r *= shadow;
           g *= shadow;
-          b *= planetId === 'vitrine' ? 0.82 : shadow * 1.04;
+          b *= biomePlanet === 'vitrine' ? 0.82 : shadow * 1.04;
         }
       }
 
@@ -421,7 +422,7 @@ export function bakeTerrainCanvas(
   ctx.putImageData(img, 0, 0);
 
   // Pass 2: Handcrafted 3/4-shaded environmental details (trees, pines, ice cracks, crystal spires, chime-coral, ripples, bridges)
-  drawEnvironmentalDetails(ctx, planetId, terrain, seed);
+  drawEnvironmentalDetails(ctx, biomePlanet, terrain, seed);
 
   return canvas;
 }

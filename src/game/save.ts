@@ -1,10 +1,11 @@
 import { ARCHIVE_UPGRADE_MAP, computeCampaignBonuses } from '../data/genes';
-import type { CampaignBonuses, PlanetId, TallyReport } from '../sim/types';
+import type { CampaignBonuses, Language, PlanetId, TallyReport } from '../sim/types';
 
 export const SAVE_KEY = 'mawfall_save_v1';
 export const SAVE_VERSION = 1;
 
-const VALID_PLANETS: readonly PlanetId[] = ['oriel', 'rimeholt', 'vitrine'] as const;
+const ACT1_PLANETS: readonly PlanetId[] = ['oriel', 'rimeholt', 'vitrine'] as const;
+const ALL_PLANETS: readonly PlanetId[] = ['tutorial', 'oriel', 'rimeholt', 'vitrine'] as const;
 
 export interface GameSettings {
   masterVolume: number;
@@ -14,6 +15,7 @@ export interface GameSettings {
   uiScale: number;
   reduceMotion: boolean;
   hintsEnabled: boolean;
+  language: Language;
 }
 
 export interface SaveData {
@@ -25,6 +27,7 @@ export interface SaveData {
   settings: GameSettings;
   lastPlanetId?: PlanetId;
   hasStarted: boolean;
+  tutorialCompleted: boolean;
 }
 
 export const DEFAULT_SETTINGS: Readonly<GameSettings> = {
@@ -35,10 +38,19 @@ export const DEFAULT_SETTINGS: Readonly<GameSettings> = {
   uiScale: 100,
   reduceMotion: false,
   hintsEnabled: true,
+  language: 'en',
 };
 
 function isPlanetId(value: unknown): value is PlanetId {
+  return value === 'tutorial' || value === 'oriel' || value === 'rimeholt' || value === 'vitrine';
+}
+
+function isAct1Planet(value: unknown): value is PlanetId {
   return value === 'oriel' || value === 'rimeholt' || value === 'vitrine';
+}
+
+function isLanguage(value: unknown): value is Language {
+  return value === 'en' || value === 'es';
 }
 
 function clampNumber(value: unknown, fallback: number, min: number, max: number): number {
@@ -60,6 +72,7 @@ function sanitizeSettings(raw: unknown): GameSettings {
       typeof obj.reduceMotion === 'boolean' ? obj.reduceMotion : DEFAULT_SETTINGS.reduceMotion,
     hintsEnabled:
       typeof obj.hintsEnabled === 'boolean' ? obj.hintsEnabled : DEFAULT_SETTINGS.hintsEnabled,
+    language: isLanguage(obj.language) ? obj.language : DEFAULT_SETTINGS.language,
   };
 }
 
@@ -72,6 +85,7 @@ export function createDefaultSave(): SaveData {
     archiveRanks: {},
     settings: { ...DEFAULT_SETTINGS },
     hasStarted: false,
+    tutorialCompleted: false,
   };
 }
 
@@ -93,9 +107,12 @@ function sanitizeSave(raw: unknown): SaveData {
   const obj = raw as Record<string, unknown>;
 
   const conqueredSet = new Set<PlanetId>();
+  let legacyTutorialConquered = false;
   if (Array.isArray(obj.conqueredPlanets)) {
     for (const item of obj.conqueredPlanets) {
-      if (isPlanetId(item)) {
+      if (item === 'tutorial') {
+        legacyTutorialConquered = true;
+      } else if (isAct1Planet(item)) {
         conqueredSet.add(item);
       }
     }
@@ -104,7 +121,7 @@ function sanitizeSave(raw: unknown): SaveData {
   const bestStars: Partial<Record<PlanetId, number>> = {};
   if (obj.bestStars && typeof obj.bestStars === 'object') {
     const rawStars = obj.bestStars as Record<string, unknown>;
-    for (const pid of VALID_PLANETS) {
+    for (const pid of ALL_PLANETS) {
       const val = rawStars[pid];
       if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
         bestStars[pid] = Math.min(3, Math.max(1, Math.floor(val)));
@@ -131,6 +148,11 @@ function sanitizeSave(raw: unknown): SaveData {
       ? Math.floor(obj.essence)
       : 0;
 
+  const tutorialCompleted =
+    typeof obj.tutorialCompleted === 'boolean'
+      ? obj.tutorialCompleted
+      : legacyTutorialConquered || (bestStars.tutorial ?? 0) > 0;
+
   const save: SaveData = {
     version: SAVE_VERSION,
     conqueredPlanets: Array.from(conqueredSet),
@@ -138,7 +160,9 @@ function sanitizeSave(raw: unknown): SaveData {
     essence,
     archiveRanks,
     settings: sanitizeSettings(obj.settings),
-    hasStarted: typeof obj.hasStarted === 'boolean' ? obj.hasStarted : conqueredSet.size > 0,
+    hasStarted:
+      typeof obj.hasStarted === 'boolean' ? obj.hasStarted : conqueredSet.size > 0 || tutorialCompleted,
+    tutorialCompleted,
   };
 
   if (isPlanetId(obj.lastPlanetId)) {
@@ -198,7 +222,7 @@ export function getGestationPercent(save: SaveData): number {
   let conqueredCount = 0;
   let extraStars = 0;
 
-  for (const pid of VALID_PLANETS) {
+  for (const pid of ACT1_PLANETS) {
     if (save.conqueredPlanets.includes(pid)) {
       conqueredCount++;
       const stars = save.bestStars[pid] ?? 0;
@@ -209,7 +233,7 @@ export function getGestationPercent(save: SaveData): number {
   }
 
   if (conqueredCount <= 0) return 0;
-  if (conqueredCount >= VALID_PLANETS.length) return 100;
+  if (conqueredCount >= ACT1_PLANETS.length) return 100;
 
   const base = BASE_GESTATION_BY_COUNT[conqueredCount];
   return Math.min(99, base + extraStars * 2);
@@ -217,6 +241,8 @@ export function getGestationPercent(save: SaveData): number {
 
 export function isPlanetUnlocked(save: SaveData, planetId: PlanetId): boolean {
   switch (planetId) {
+    case 'tutorial':
+      return true;
     case 'oriel':
       return true;
     case 'rimeholt':
@@ -231,7 +257,9 @@ export function applyTallyToSave(save: SaveData, tally: TallyReport): SaveData {
   save.lastPlanetId = tally.planetId;
 
   if (tally.victory) {
-    if (!save.conqueredPlanets.includes(tally.planetId)) {
+    if (tally.planetId === 'tutorial') {
+      save.tutorialCompleted = true;
+    } else if (!save.conqueredPlanets.includes(tally.planetId)) {
       save.conqueredPlanets.push(tally.planetId);
     }
     const prevStars = save.bestStars[tally.planetId] ?? 0;

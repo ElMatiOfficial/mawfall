@@ -57,6 +57,15 @@ interface TileScore {
 }
 
 const PLANET_STRAIN_WEIGHTS: Record<PlanetId, Readonly<Record<StrainType, number>>> = {
+  tutorial: {
+    [StrainId.Skitterling]: 0.55,
+    [StrainId.Scythejaw]: 0.25,
+    [StrainId.Retcher]: 0.20,
+    [StrainId.Bulwark]: 0,
+    [StrainId.Murmur]: 0,
+    [StrainId.Delver]: 0,
+    [StrainId.Cantor]: 0,
+  },
   oriel: {
     [StrainId.Skitterling]: 0.55,
     [StrainId.Scythejaw]: 0.25,
@@ -842,7 +851,7 @@ export class Autoplayer {
       let desired = normWeight * nextTotal;
 
       // On Rimeholt/Vitrine, ensure key specialist counters come online by pit 4..7
-      if (this.planetId !== 'oriel') {
+      if (this.planetId !== 'oriel' && this.planetId !== 'tutorial') {
         if (st === StrainId.Scythejaw && currentPitCount >= 2 && this.pitStrainCounts[st] === 0) {
           desired += 1.5;
         } else if (st === StrainId.Retcher && currentPitCount >= 3 && this.pitStrainCounts[st] === 0) {

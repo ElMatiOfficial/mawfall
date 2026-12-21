@@ -1,4 +1,5 @@
-import type { CampaignBonuses, PlanetId, TallyReport } from '../sim/types';
+import { setLanguage as setI18nLanguage } from '../data/i18n';
+import type { CampaignBonuses, Language, PlanetId, TallyReport } from '../sim/types';
 import {
   applyTallyToSave,
   buyArchiveUpgrade,
@@ -45,7 +46,7 @@ function parseBoolParam(raw: string | null): boolean {
 function parsePlanetParam(raw: string | null): PlanetId | null {
   if (!raw) return null;
   const v = raw.trim().toLowerCase();
-  if (v === 'oriel' || v === 'rimeholt' || v === 'vitrine') {
+  if (v === 'tutorial' || v === 'oriel' || v === 'rimeholt' || v === 'vitrine') {
     return v;
   }
   return null;
@@ -111,6 +112,7 @@ export class GameSession {
 
   constructor(options?: Partial<LaunchOptions>, initialSave?: SaveData) {
     this.save = initialSave ?? loadSave();
+    setI18nLanguage(this.save.settings.language);
     if (options) {
       if (options.debug !== undefined) this.debugEnabled = options.debug;
       if (options.autoplay !== undefined) this.autoplayEnabled = options.autoplay;
@@ -266,8 +268,22 @@ export class GameSession {
         partial.reduceMotion !== undefined ? partial.reduceMotion : cur.reduceMotion,
       hintsEnabled:
         partial.hintsEnabled !== undefined ? partial.hintsEnabled : cur.hintsEnabled,
+      language:
+        partial.language === 'es' || partial.language === 'en' ? partial.language : cur.language,
     };
     this.save.settings = next;
+    setI18nLanguage(next.language);
+    persistSave(this.save);
+    this.notify();
+  }
+
+  setLanguage(lang: Language): void {
+    const normalized: Language = lang === 'es' ? 'es' : 'en';
+    this.save.settings = {
+      ...this.save.settings,
+      language: normalized,
+    };
+    setI18nLanguage(normalized);
     persistSave(this.save);
     this.notify();
   }
@@ -281,7 +297,11 @@ export class GameSession {
   }
 
   resetProgress(): void {
+    const prevLang = this.save.settings.language;
     this.save = resetSave();
+    this.save.settings.language = prevLang;
+    setI18nLanguage(this.save.settings.language);
+    persistSave(this.save);
     this.lastTally = null;
     this.paused = false;
     this.screen = 'title';

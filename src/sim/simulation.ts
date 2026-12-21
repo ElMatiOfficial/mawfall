@@ -9,7 +9,12 @@ import {
   VOICE_LINES,
   type OnboardingHintId,
 } from '../data/text';
-import { canEvolveAdaptation, evolveAdaptation } from './adaptation';
+import {
+  canEvolveAdaptation,
+  evolveAdaptation,
+  getAdaptationCost,
+  getAdaptationThreshold,
+} from './adaptation';
 import { stepAlarm } from './alarm';
 import {
   paintBloomDisc,
@@ -62,6 +67,12 @@ import {
   setWaveTarget,
   stepSwarmControl,
 } from './swarmControl';
+import {
+  stepTutorial,
+  TUTORIAL_STEP_COUNT,
+  TUTORIAL_STEPS,
+  type TutorialStepId,
+} from './tutorial';
 import type { CampaignBonuses, PlanetId, TallyReport } from './types';
 import { createDefaultBonuses, type SimWorld } from './world';
 
@@ -75,6 +86,8 @@ export {
   canPlaceStructure,
   cycleAutoRelease,
   evolveAdaptation,
+  getAdaptationCost,
+  getAdaptationThreshold,
   getMusterCounts,
   placeStructure,
   recallAllWaves,
@@ -83,7 +96,10 @@ export {
   setMusterPoint,
   setPitStrain,
   setWaveTarget,
+  TUTORIAL_STEP_COUNT,
+  TUTORIAL_STEPS,
   upgradeStructure,
+  type TutorialStepId,
 };
 
 function cloneBonuses(bonuses?: CampaignBonuses): CampaignBonuses {
@@ -114,6 +130,8 @@ export function loadPlanet(
   const planet = getPlanet(planetId);
   world.coldPlanet = !!planet.coldPlanet;
   world.glassPlanet = !!planet.glassPlanet;
+  world.tutorialStep = planet.isTutorial ? 0 : -1;
+  world.tutorialStepEnteredTick = 0;
 
   // 1. Generate terrain, flora, and base movement cost grid
   generatePlanetTerrain(
@@ -205,13 +223,19 @@ export function loadPlanet(
     const wx = (tx + fp * 0.5) * TILE_SIZE;
     const wy = (ty + fp * 0.5) * TILE_SIZE;
 
+    let structHp = def.hp;
+    if (planet.isTutorial) {
+      if (st.type === DefStructId.Stronghold) structHp = 6500;
+      else if (st.type === DefStructId.Redoubt) structHp = 700;
+    }
+
     const sid = world.defStructs.spawn(
       st.type,
       tx,
       ty,
       wx,
       wy,
-      def.hp,
+      structHp,
       def.armor,
       fp,
       st.label ?? def.name,
@@ -323,8 +347,9 @@ function completeLanding(world: SimWorld): void {
     StrainId.Skitterling,
   );
 
-  // Paint r5 starter Bloom so player can root a Birthing Pit and Gut Pool right away
-  paintBloomDisc(world, btx + fp * 0.5, bty + fp * 0.5, 5.2);
+  // Paint starter Bloom so player can root a Birthing Pit and Gut Pool right away
+  // (slightly wider on tutorial so a Choir Spire on the NE edge immediately Hushes Outpost Relay)
+  paintBloomDisc(world, btx + fp * 0.5, bty + fp * 0.5, planet.isTutorial ? 7.2 : 5.2);
 
   // Place muster point 6 tiles in front of Broodheart toward default Stronghold target
   const toTx = world.targetX - centerX;
@@ -335,8 +360,15 @@ function completeLanding(world: SimWorld): void {
   const my = centerY + (len > 1 ? (toTy / len) * offsetPx : 0);
   setMusterPoint(world, mx, my);
 
-  // Starting biomass (200 + Seed Reserve bonus)
-  world.biomass = ECONOMY_CONFIG.startingBiomass + world.bonuses.extraStartBiomass;
+  // Starting biomass (200 + Seed Reserve bonus; +60 headroom on tutorial for Pit + Gut + Spire)
+  world.biomass =
+    ECONOMY_CONFIG.startingBiomass +
+    world.bonuses.extraStartBiomass +
+    (planet.isTutorial ? 60 : 0);
+
+  if (planet.isTutorial) {
+    world.tutorialStepEnteredTick = world.tick;
+  }
 
   recomputeWill(world);
   recomputeStructureFields(world);
@@ -345,7 +377,8 @@ function completeLanding(world: SimWorld): void {
 
   world.events.push(VisualEventKind.SeedImpact, centerX, centerY, 0, 0, 1, 0xff2e88ff);
   world.pushFeed('hive', VOICE_LINES.landing.hive);
-  world.pushFeed('comms', PLANET_LANDING_COMMS[world.planetId], planet.commander);
+  const landingComms = PLANET_LANDING_COMMS[world.planetId] ?? planet.briefingComms;
+  world.pushFeed('comms', landingComms, planet.commander);
 
   world.landingTimer = 0;
   world.phase = 'play';
@@ -629,10 +662,13 @@ export function stepGameplayTick(world: SimWorld): void {
     }
   }
 
-  // 8. Narrative flavor & Oriel onboarding hints
+  // 8. Guided tutorial progression, narrative flavor & Oriel onboarding hints
+  stepTutorial(world);
   checkFlavorTriggers(world);
-  if ((world.tick % 15) === 0) {
+  if (world.planetId === 'oriel' && (world.tick % 15) === 0) {
     updateOrielOnboardingHints(world);
+  } else if (world.planetId !== 'oriel') {
+    world.activeHint = null;
   }
 
   // 9. Win / Loss state transitions

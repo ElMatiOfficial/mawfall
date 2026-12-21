@@ -8,6 +8,35 @@ import { ECONOMY_CONFIG } from '../data/structures';
 import { DamageType, type DamageKind } from './constants';
 import type { SimWorld } from './world';
 
+export const TUTORIAL_INSIGHT_THRESHOLD = 35;
+export const TUTORIAL_EVOLVE_COST = 50;
+
+/**
+ * Returns the death-learning insight threshold required to evolve `rank` (0..2).
+ * Uses `TUTORIAL_INSIGHT_THRESHOLD` (35) for Rank I on the tutorial planet while keeping
+ * Oriel, Rimeholt, and Vitrine strictly at 150 / 600 / 2000.
+ */
+export function getAdaptationThreshold(world: SimWorld, rank: number): number {
+  if (rank < 0 || rank >= 3) return ADAPTATION_THRESHOLDS[2];
+  if (world.planetId === 'tutorial' && rank === 0) {
+    return TUTORIAL_INSIGHT_THRESHOLD;
+  }
+  return ADAPTATION_THRESHOLDS[rank];
+}
+
+/**
+ * Returns the biomass cost to evolve `rank` (0..2).
+ * Uses `TUTORIAL_EVOLVE_COST` (50 B) for Rank I on the tutorial planet while keeping
+ * Oriel, Rimeholt, and Vitrine strictly at 100 / 300 / 800 B.
+ */
+export function getAdaptationCost(world: SimWorld, rank: number): number {
+  if (rank < 0 || rank >= 3) return ADAPTATION_COSTS[2];
+  if (world.planetId === 'tutorial' && rank === 0) {
+    return TUTORIAL_EVOLVE_COST;
+  }
+  return ADAPTATION_COSTS[rank];
+}
+
 /**
  * Adds death-learning insight for the given damage type and emits a one-time
  * hive voice whisper whenever the threshold for the next unevolved rank is crossed.
@@ -23,7 +52,7 @@ export function recordDeathInsight(
 
   const rank = world.adaptationRank[damageType];
   if (rank < 3) {
-    const threshold = ADAPTATION_THRESHOLDS[rank];
+    const threshold = getAdaptationThreshold(world, rank);
     if (nextVal >= threshold && world.insightNotifiedRank[damageType] <= rank) {
       world.insightNotifiedRank[damageType] = rank + 1;
       const def = ADAPTATIONS[damageType];
@@ -56,8 +85,8 @@ export function canEvolveAdaptation(world: SimWorld, damageType: DamageKind): bo
   const rank = world.adaptationRank[damageType];
   if (rank >= 3) return false;
   return (
-    world.insight[damageType] >= ADAPTATION_THRESHOLDS[rank] &&
-    world.biomass >= ADAPTATION_COSTS[rank]
+    world.insight[damageType] >= getAdaptationThreshold(world, rank) &&
+    world.biomass >= getAdaptationCost(world, rank)
   );
 }
 
@@ -68,7 +97,7 @@ export function evolveAdaptation(world: SimWorld, damageType: DamageKind): boole
   if (!canEvolveAdaptation(world, damageType)) return false;
 
   const rank = world.adaptationRank[damageType];
-  const cost = ADAPTATION_COSTS[rank];
+  const cost = getAdaptationCost(world, rank);
   world.biomass -= cost;
   world.recordSpend(cost);
 

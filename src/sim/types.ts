@@ -7,7 +7,9 @@ import type {
   VisualEventType,
 } from './constants.ts';
 
-export type PlanetId = 'oriel' | 'rimeholt' | 'vitrine';
+export type PlanetId = 'tutorial' | 'oriel' | 'rimeholt' | 'vitrine';
+
+export type Language = 'en' | 'es';
 
 export type FeedCategory = 'hive' | 'comms' | 'alert' | 'hint';
 
@@ -18,6 +20,8 @@ export interface FeedMessage {
   speaker?: string;
   text: string;
   jammed?: boolean;
+  i18nKey?: string;
+  i18nVars?: Record<string, string | number>;
 }
 
 export interface StrainDef {
@@ -185,6 +189,7 @@ export interface PlanetDef {
   briefingHive: string;
   coldPlanet?: boolean;
   glassPlanet?: boolean;
+  isTutorial?: boolean;
   skyHex: string;
   landingZones: LandingZoneDef[];
   structures: PlanetStructurePlacement[];

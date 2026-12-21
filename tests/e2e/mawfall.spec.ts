@@ -318,4 +318,119 @@ test.describe('MAWFALL v0.1 End-to-End Campaign & Visual Verification', () => {
 
     expect(errors, `Unexpected browser errors:\n${errors.join('\n')}`).toEqual([]);
   });
+
+  test('Spanish/English toggle, 7-step interactive tutorial, controls popover, and decluttered HUD', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+    });
+    page.on('pageerror', (err) => {
+      errors.push(`pageerror: ${err.message}`);
+    });
+
+    await page.addInitScript(() => {
+      localStorage.removeItem('mawfall_save_v1');
+    });
+
+    // 1. Title screen -> switch to Spanish (ES) and screenshot
+    await page.goto('/?seed=9001');
+    await page.evaluate(async () => {
+      const m = (window as DebugWindow).__MAWFALL__;
+      if (m) await m.renderer.atlasReady;
+    });
+    await expect(page.getByTestId('lang-es')).toBeVisible();
+    await page.getByTestId('lang-es').click();
+    await expect(page.getByTestId('btn-tutorial')).toContainText(/TUTORIAL/i);
+    await snap(page, '14-title-es.png');
+
+    // 2. Check Galaxy Map in Spanish
+    await page.getByTestId('btn-begin').click();
+    await expect(page.getByTestId('planet-oriel')).toBeVisible();
+    await snap(page, '15-galaxy-es.png');
+
+    // 3. Launch Tutorial from Galaxy Map in Spanish
+    await page.getByTestId('btn-galaxy-tutorial').click();
+    await expect(page.getByTestId('btn-drop-cysts')).toBeVisible();
+    await page.getByTestId('btn-drop-cysts').click();
+    await expect(page.getByTestId('hud-biomass')).toBeVisible();
+
+    // Advance 6s so Seed-Cysts finish landing -> Step 0 (Birthing Pit) active
+    const coords = await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      m.advanceSimSeconds(6);
+      m.renderer.camera.clearCinematicTarget();
+      const hs = (m.world as unknown as { hiveStructs: { activeList: Int32Array; x: Float32Array; y: Float32Array } }).hiveStructs;
+      const bid = hs.activeList[0];
+      const bx = hs.x[bid];
+      const by = hs.y[bid];
+      m.renderer.camera.focusOn(bx + 120, by, 0.95, true);
+      const cam = m.renderer.camera as unknown as {
+        worldToScreen: (wx: number, wy: number) => { x: number; y: number };
+      };
+      return {
+        pitPos: cam.worldToScreen(bx + 56, by),
+        gutPos: cam.worldToScreen(bx - 56, by),
+        spirePos: cam.worldToScreen(bx + 88, by - 56),
+        targetPos: cam.worldToScreen(bx + 420, by),
+      };
+    });
+
+    await expect(page.getByTestId('tutorial-banner')).toBeVisible();
+    await expect(page.getByTestId('tutorial-banner')).toContainText('1/7');
+    await snap(page, '16-tutorial-es.png');
+
+    // Step 0 -> Place Birthing Pit
+    await page.keyboard.press('Digit1');
+    await page.mouse.move(coords.pitPos.x, coords.pitPos.y);
+    await page.mouse.click(coords.pitPos.x, coords.pitPos.y);
+    await page.evaluate(() => (window as DebugWindow).__MAWFALL__!.advanceSimSeconds(1));
+    await expect(page.getByTestId('tutorial-banner')).toContainText('2/7');
+
+    // Step 1 -> Place Gut Pool
+    await page.keyboard.press('Digit2');
+    await page.mouse.move(coords.gutPos.x, coords.gutPos.y);
+    await page.mouse.click(coords.gutPos.x, coords.gutPos.y);
+    await page.evaluate(() => (window as DebugWindow).__MAWFALL__!.advanceSimSeconds(10));
+    await expect(page.getByTestId('tutorial-banner')).toContainText('3/7');
+
+    // Step 2 -> Release Wave with Space
+    await page.keyboard.press('Space');
+    await page.evaluate(() => (window as DebugWindow).__MAWFALL__!.advanceSimSeconds(1));
+    await expect(page.getByTestId('tutorial-banner')).toContainText('4/7');
+
+    // Step 3 -> Right-click to set target
+    await page.mouse.click(coords.targetPos.x, coords.targetPos.y, { button: 'right' });
+    await page.evaluate(() => (window as DebugWindow).__MAWFALL__!.advanceSimSeconds(2));
+    await expect(page.getByTestId('tutorial-banner')).toContainText('5/7');
+
+    // Step 4 -> Place Choir Spire (grant enough time for 120 B & place NE)
+    await page.evaluate(() => (window as DebugWindow).__MAWFALL__!.advanceSimSeconds(12));
+    await page.keyboard.press('Digit3');
+    await page.mouse.move(coords.spirePos.x, coords.spirePos.y);
+    await page.mouse.click(coords.spirePos.x, coords.spirePos.y);
+    await page.evaluate(() => (window as DebugWindow).__MAWFALL__!.advanceSimSeconds(10));
+    await expect(page.getByTestId('tutorial-banner')).toContainText('6/7');
+
+    // Open '?' Controls popover and verify English switch live mid-game
+    await page.getByTestId('btn-controls').click();
+    await expect(page.getByTestId('controls-popover')).toBeVisible();
+    await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      (m.session as unknown as { setLanguage: (l: 'en' | 'es') => void }).setLanguage('en');
+    });
+    await snap(page, '17-tutorial-en.png');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('controls-popover')).toBeHidden();
+
+    // Step 5 -> Evolve Chitin Lattice Rank I -> Step 6 (Consume Outpost)
+    const evolveBtn = page.locator('.btn-evolve:visible').first();
+    await expect(evolveBtn).toBeVisible();
+    await evolveBtn.click();
+    await page.evaluate(() => (window as DebugWindow).__MAWFALL__!.advanceSimSeconds(1));
+    await expect(page.getByTestId('tutorial-banner')).toContainText('7/7');
+
+    expect(errors, `Unexpected browser errors:\n${errors.join('\n')}`).toEqual([]);
+  });
 });

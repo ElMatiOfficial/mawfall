@@ -36,6 +36,7 @@ const autoplayer = new Autoplayer(session.activePlanetId);
 let inStressMode = false;
 let silenceHandled = false;
 let outcomeHandled = false;
+let landingCleared = false;
 let simFrozenForCapture = false;
 
 function focusOnLandingZone(planetId: PlanetId, zoneIdx: number, instant = false): void {
@@ -50,6 +51,7 @@ function bootPlanet(planetId: PlanetId, seed: number): void {
   inStressMode = false;
   silenceHandled = false;
   outcomeHandled = false;
+  landingCleared = false;
   world.stepHook = stepGameplayTick;
   loadPlanet(world, planetId, seed, session.getCampaignBonuses());
   autoplayer.reset(planetId);
@@ -178,8 +180,9 @@ function stepOneTick(): void {
 
   world.step();
 
-  // Clear cinematic lock once player begins panning or after landing impact settles
-  if (world.phase === 'play' && world.landingTimer <= 0 && world.tick === 125) {
+  // Clear landing cinematic lock reliably as soon as landing completes
+  if (world.phase === 'play' && world.landingTimer <= 0 && !landingCleared) {
+    landingCleared = true;
     renderer.camera.clearCinematicTarget();
   }
 

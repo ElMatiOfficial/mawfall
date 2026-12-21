@@ -176,10 +176,18 @@ export class Camera {
     this.hasZoomAnchor = false;
     this.velX = 0;
     this.velY = 0;
-    this.cinematicX = wx;
-    this.cinematicY = wy;
     this.cinematicZoom = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
     this.targetZoom = this.cinematicZoom;
+    // Clamp cinematic target to the same bounds clampToWorld() uses so it always converges
+    const halfW = (this.viewportW * 0.5) / this.cinematicZoom;
+    const halfH = (this.viewportH * 0.5) / this.cinematicZoom;
+    const margin = 96;
+    const minX = halfW - margin;
+    const maxX = WORLD_W - halfW + margin;
+    const minY = halfH - margin;
+    const maxY = WORLD_H - halfH + margin;
+    this.cinematicX = minX >= maxX ? WORLD_W * 0.5 : clamp(wx, minX, maxX);
+    this.cinematicY = minY >= maxY ? WORLD_H * 0.5 : clamp(wy, minY, maxY);
     this.cinematicSpeed = Math.max(0.5, speed);
   }
 

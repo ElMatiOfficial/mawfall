@@ -17,7 +17,7 @@ You are not a general. You are an appetite with a plan.
   - **Oriel** — Golden agri-world of barley fields, orchards, river deltas, Colonial Militia, Redoubts, Mortars, and a Scorch Silo.
   - **Rimeholt** — Frozen mining world split by a 3-pass fortified Spine Wall Rampart, Torch Troopers burning the Bloom, Flak Towers, and sub-zero off-Bloom cold rules.
   - **Vitrine** — Pale-gold glass desert where singing chime-coral answers the hive, defended by piercing 16-angle **Glasslances** and **Shield Masts**.
-- **Global Structure Evolutions & Visual Hive Codex (`G`)**: Upgrade all existing & future Birthing Pits (`450 B`), Gut Pools (`500 B`), or Choir Spires (`600 B`) at once from the Build Palette or **Hive Codex**; click individual Birthing Pits only to switch their spawned strain. Full **English & Spanish (`EN | ES`)** localization included.
+- **Global Structure Evolutions & Illustrated Bestiary (`G` / Main Menu)**: Upgrade all existing & future Birthing Pits (`450 B`), Gut Pools (`500 B`), or Choir Spires (`600 B`) at once from the Build Palette or **Bestiary**; click individual Birthing Pits only to switch their spawned strain. Browse all 28 units & buildings with animated sprites directly from the Main Menu, Pause Menu, Galaxy Map, or HUD (`G`). Full **English & Spanish (`EN | ES`)** localization included.
 - **100% Original In-Repo Art & Pure Procedural SFX**: 78 animated frames across 33 parametric TypeScript SVG sprites rasterized at 2× via `@resvg/resvg-js`, animated SVG Hollowmoon key art, self-hosted SIL OFL fonts, and unpitched procedural Web Audio SFX & swarm ambience (zero synthesized music; human soundtrack cue sheet in [docs/AUDIO_MUSIC_BRIEF.md](docs/AUDIO_MUSIC_BRIEF.md)).
 
 ## Screenshots
@@ -74,7 +74,7 @@ Open `http://localhost:5173` in a modern desktop browser (Chrome, Firefox, or Sa
 | Cycle auto-release threshold | `R` (`Off / 50 / 250 / 1k / 5k`) |
 | Build hotkeys | `1` Birthing Pit · `2` Gut Pool · `3` Choir Spire · `4` Birth Cantor |
 | Toggle Adaptations panel | `A` |
-| Open Hive Codex / Field Guide | `G` |
+| Open Bestiary / Field Guide | `G` |
 | Quick Controls Reference | `?` |
 | Game speed | `+` / `-` (`1×`, `2×`, `3×`) |
 | Pause / Cancel build | `P` or `Esc` |

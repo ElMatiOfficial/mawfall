@@ -410,6 +410,7 @@ export class ScreensUI {
           ${continueBtn}
           <button type="button" class="${beginClass}" data-testid="btn-begin" id="title-begin">${beginLabel}</button>
           <button type="button" class="${tutClass}" data-testid="btn-tutorial" id="title-tutorial">${escapeHtml(t('title.tutorialShort'))} ${tutBadge}</button>
+          <button type="button" class="btn btn-codex" data-testid="btn-title-bestiary" id="title-bestiary">${escapeHtml(t('title.bestiary'))}</button>
           <button type="button" class="btn btn-ghost" data-testid="btn-settings" id="title-settings">${escapeHtml(t('title.settings'))}</button>
         </div>
       </div>
@@ -437,6 +438,11 @@ export class ScreensUI {
     container.querySelector('#title-tutorial')?.addEventListener('click', () => {
       this.clickSound(1.08);
       this.launchPlanet('tutorial');
+    });
+
+    container.querySelector('#title-bestiary')?.addEventListener('click', () => {
+      this.clickSound(1.04);
+      this.callbacks.onOpenCodex?.('all');
     });
 
     container.querySelector('#title-settings')?.addEventListener('click', () => {
@@ -622,7 +628,7 @@ export class ScreensUI {
       this.launchPlanet('tutorial');
     });
     container.querySelector('#gal-codex')?.addEventListener('click', () => {
-      this.callbacks.onOpenCodex?.();
+      this.callbacks.onOpenCodex?.('all');
     });
     container.querySelector('#gal-archive')?.addEventListener('click', () => {
       this.clickSound(1.02);
@@ -1276,6 +1282,7 @@ export class ScreensUI {
         <div style="text-align:center;font-size:1.08em;">${renderHiveVoice(t('pause.hiveLine'))}</div>
         <div class="pause-btn-stack">
           <button type="button" class="btn btn-primary" data-testid="btn-resume" id="pause-resume">${escapeHtml(t('pause.resume'))}</button>
+          <button type="button" class="btn btn-codex" data-testid="btn-pause-bestiary" id="pause-bestiary">${escapeHtml(t('pause.bestiary'))}</button>
           <button type="button" class="btn" data-testid="btn-restart" id="pause-restart">${escapeHtml(t('pause.restart'))}</button>
           <button type="button" class="btn" id="pause-settings">${escapeHtml(t('pause.settings'))}</button>
           <button type="button" class="btn btn-danger" data-testid="btn-abandon" id="pause-abandon">${escapeHtml(t('pause.abandon'))}</button>
@@ -1286,6 +1293,10 @@ export class ScreensUI {
     this.pauseBackdrop.querySelector('#pause-resume')?.addEventListener('click', () => {
       this.clickSound(1.04);
       this.session.setPaused(false);
+    });
+    this.pauseBackdrop.querySelector('#pause-bestiary')?.addEventListener('click', () => {
+      this.clickSound(1.04);
+      this.callbacks.onOpenCodex?.('all');
     });
     this.pauseBackdrop.querySelector('#pause-restart')?.addEventListener('click', () => {
       this.clickSound(1.0);

@@ -359,6 +359,9 @@ function frame(now: number): void {
   }
   if (codex.isOpen()) {
     codex.sync();
+    if (!simFrozenForCapture) {
+      codex.animateSprites(now, session.save.settings.reduceMotion);
+    }
   }
 
   requestAnimationFrame(frame);

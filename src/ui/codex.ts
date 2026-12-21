@@ -51,7 +51,7 @@ import {
   renderHiveVoice,
 } from './keyArt';
 
-export type CodexTab = 'strains' | 'structures' | 'defenders';
+export type CodexTab = 'all' | 'strains' | 'structures' | 'defenders';
 
 const HIVE_STRUCT_ORDER: readonly HiveStructType[] = [
   HiveStructId.Broodheart,
@@ -98,10 +98,24 @@ const ATLAS_URL: string = (() => {
   return `${baseUrl}atlas.png`;
 })();
 
-function renderAtlasSpriteBox(frameKey: string, altLabel: string, boxInnerMaxPx = 38): string {
-  const frame = ATLAS_FRAMES[frameKey];
+function countAtlasFrames(baseKey: string): number {
+  let count = 0;
+  while (ATLAS_FRAMES[`${baseKey}_${count}`]) {
+    count++;
+  }
+  return count;
+}
+
+function renderAtlasSpriteBox(
+  baseKey: string,
+  altLabel: string,
+  boxInnerMaxPx = 46,
+  extraBoxClass = ''
+): string {
+  const frameCount = countAtlasFrames(baseKey);
+  const frame = ATLAS_FRAMES[`${baseKey}_0`];
   if (!frame) {
-    return `<div class="codex-sprite-box" aria-label="${escapeHtml(altLabel)}"></div>`;
+    return `<div class="codex-sprite-box ${extraBoxClass}" aria-label="${escapeHtml(altLabel)}"></div>`;
   }
   const scale = Math.min(boxInnerMaxPx / frame.w, boxInnerMaxPx / frame.h);
   const drawW = (frame.w * scale).toFixed(2);
@@ -112,9 +126,12 @@ function renderAtlasSpriteBox(frameKey: string, altLabel: string, boxInnerMaxPx 
   const bgY = (-frame.y * scale).toFixed(2);
 
   return `
-    <div class="codex-sprite-box" role="img" aria-label="${escapeHtml(altLabel)}">
+    <div class="codex-sprite-box ${extraBoxClass}" role="img" aria-label="${escapeHtml(altLabel)}">
       <div
         class="codex-sprite"
+        data-sprite-base="${escapeHtml(baseKey)}"
+        data-sprite-frames="${frameCount}"
+        data-sprite-scale="${scale.toFixed(6)}"
         style="width:${drawW}px;height:${drawH}px;background-image:url('${ATLAS_URL}');background-size:${bgW}px ${bgH}px;background-position:${bgX}px ${bgY}px;"
       ></div>
     </div>
@@ -122,8 +139,11 @@ function renderAtlasSpriteBox(frameKey: string, altLabel: string, boxInnerMaxPx 
 }
 
 /**
- * Bilingual visual Hive Codex & Field Guide Hub (Strains, Structures + live Global Evolutions,
- * Compact Units & Fortifications with tactical Hive Counters).
+ * Bilingual illustrated Bestiary & Field Guide Hub:
+ * - ALL gallery (28 units & buildings with animated sprites)
+ * - Hive Strains (7 organisms)
+ * - Hive Structures & Pods (6 entries + live Global Evolutions)
+ * - Compact Foes & Fortifications (4 units/fauna + 11 buildings with Hive Counters)
  */
 export class CodexUI {
   readonly rootEl: HTMLDivElement;
@@ -138,6 +158,8 @@ export class CodexUI {
   private openState = false;
   private activeTab: CodexTab = 'strains';
   private lastRenderHash = '';
+  private lastAnimTick = -1;
+  private spriteEls: HTMLDivElement[] = [];
 
   constructor(
     parent: HTMLElement,
@@ -193,7 +215,7 @@ export class CodexUI {
 
     if (!wasOpen || tabChanged) {
       this.lastRenderHash = '';
-      this.render(tabChanged);
+      this.render(tabChanged || !wasOpen);
     } else {
       this.sync();
     }
@@ -228,6 +250,29 @@ export class CodexUI {
     }
   }
 
+  /**
+   * Cycles multi-frame specimen sprites gently (~2.8 Hz) while open.
+   * Driven from main.ts frame loop so it pauses cleanly under Reduce Motion and frozen captures.
+   */
+  animateSprites(nowMs: number, reduceMotion: boolean): void {
+    if (!this.openState || this.spriteEls.length === 0) return;
+    const step = reduceMotion ? 0 : Math.floor(nowMs / 360);
+    if (step === this.lastAnimTick) return;
+    this.lastAnimTick = step;
+
+    for (let i = 0; i < this.spriteEls.length; i++) {
+      const el = this.spriteEls[i];
+      const count = Number.parseInt(el.dataset.spriteFrames ?? '1', 10);
+      if (count <= 1) continue;
+      const base = el.dataset.spriteBase ?? '';
+      const scale = Number.parseFloat(el.dataset.spriteScale ?? '1');
+      const idx = (step + i) % count;
+      const frame = ATLAS_FRAMES[`${base}_${idx}`];
+      if (!frame) continue;
+      el.style.backgroundPosition = `${(-frame.x * scale).toFixed(2)}px ${(-frame.y * scale).toFixed(2)}px`;
+    }
+  }
+
   private isInActiveMatch(): boolean {
     return this.session.screen === 'play' && this.world.phase === 'play';
   }
@@ -257,6 +302,7 @@ export class CodexUI {
     const savedScroll = resetScroll ? 0 : (prevBody?.scrollTop ?? 0);
 
     this.lastRenderHash = this.computeStateHash();
+    this.lastAnimTick = -1;
 
     const inMatch = this.isInActiveMatch();
     const unitB = t('common.biomassUnit');
@@ -265,7 +311,9 @@ export class CodexUI {
       : '';
 
     let bodyHtml = '';
-    if (this.activeTab === 'strains') {
+    if (this.activeTab === 'all') {
+      bodyHtml = this.renderAllGalleryTab();
+    } else if (this.activeTab === 'strains') {
       bodyHtml = this.renderStrainsTab();
     } else if (this.activeTab === 'structures') {
       bodyHtml = this.renderStructuresTab();
@@ -273,7 +321,9 @@ export class CodexUI {
       bodyHtml = this.renderDefendersTab();
     }
 
-    const totalDefCount = DEF_UNIT_ORDER.length + DEF_STRUCT_ORDER.length;
+    const totalHiveStructs = HIVE_STRUCT_ORDER.length + 1; // + Seed-Cyst
+    const totalDefCount = DEF_UNIT_ORDER.length + 1 + DEF_STRUCT_ORDER.length; // + Dropship
+    const totalAllCount = STRAIN_LIST.length + totalHiveStructs + totalDefCount;
 
     this.modalEl.innerHTML = `
       <div class="codex-header">
@@ -288,6 +338,17 @@ export class CodexUI {
       </div>
 
       <div class="codex-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected="${this.activeTab === 'all' ? 'true' : 'false'}"
+          class="codex-tab-btn ${this.activeTab === 'all' ? 'active' : ''}"
+          data-codex-tab="all"
+          data-testid="codex-tab-all"
+        >
+          ${escapeHtml(t('codex.tab.all'))}
+          <span class="codex-tab-count">${totalAllCount}</span>
+        </button>
         <button
           type="button"
           role="tab"
@@ -308,7 +369,7 @@ export class CodexUI {
           data-testid="codex-tab-structures"
         >
           ${escapeHtml(t('codex.tab.structures'))}
-          <span class="codex-tab-count">${HIVE_STRUCT_ORDER.length}</span>
+          <span class="codex-tab-count">${totalHiveStructs}</span>
         </button>
         <button
           type="button"
@@ -331,6 +392,9 @@ export class CodexUI {
         <span>${escapeHtml(t('codex.closeHint'))}</span>
       </div>
     `;
+
+    // Cache live sprite elements for smooth animation
+    this.spriteEls = Array.from(this.modalEl.querySelectorAll<HTMLDivElement>('.codex-sprite'));
 
     // Restore scroll position on live sync updates
     const nextBody = this.modalEl.querySelector<HTMLDivElement>('.codex-body');
@@ -355,6 +419,17 @@ export class CodexUI {
       });
     });
 
+    // Bind gallery jump-to-tab cards
+    this.modalEl.querySelectorAll<HTMLButtonElement>('[data-gallery-jump]').forEach((card) => {
+      const targetTab = card.dataset.galleryJump as CodexTab;
+      card.addEventListener('click', () => {
+        this.audio?.playUiClick(1.04);
+        this.activeTab = targetTab;
+        this.lastRenderHash = '';
+        this.render(true);
+      });
+    });
+
     // Bind live Global Evolution buttons on Structures tab
     this.modalEl.querySelectorAll<HTMLButtonElement>('[data-codex-evolve]').forEach((btn) => {
       const kind = Number.parseInt(btn.dataset.codexEvolve ?? '-1', 10) as HiveStructType;
@@ -369,6 +444,159 @@ export class CodexUI {
         }
       });
     });
+  }
+
+  private renderAllGalleryTab(): string {
+    const unitB = t('common.biomassUnit');
+    const unlockedSet = new Set<StrainType>(this.getUnlockedStrains());
+
+    const strainTiles = STRAIN_LIST.map((s) => {
+      const name = getStrainName(s.id);
+      const role = getStrainRole(s.id);
+      const unlocked = unlockedSet.has(s.id);
+      return `
+        <button
+          type="button"
+          class="codex-gallery-card ${unlocked ? '' : 'locked'}"
+          data-gallery-jump="strains"
+          data-testid="bestiary-tile-${s.key}"
+        >
+          ${renderAtlasSpriteBox(s.key, name, 48, 'codex-sprite-box-lg')}
+          <div class="codex-gallery-info">
+            <div class="codex-gallery-top">
+              <span class="codex-gallery-name">${escapeHtml(name)}</span>
+              <span class="codex-gallery-stat tabular">${s.cost} ${escapeHtml(unitB)}</span>
+            </div>
+            <div class="codex-gallery-role">${escapeHtml(role)}</div>
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    const hiveStructTiles =
+      HIVE_STRUCT_ORDER.map((kind) => {
+        const def = HIVE_STRUCTURES[kind];
+        const name = getHiveStructName(kind);
+        const desc = getHiveStructDesc(kind);
+        const badge = def.cost > 0 ? `${def.cost} ${unitB}` : `${def.footprint}×${def.footprint}`;
+        return `
+          <button
+            type="button"
+            class="codex-gallery-card"
+            data-gallery-jump="structures"
+            data-testid="bestiary-tile-${def.key}"
+          >
+            ${renderAtlasSpriteBox(def.key, name, 48, 'codex-sprite-box-lg')}
+            <div class="codex-gallery-info">
+              <div class="codex-gallery-top">
+                <span class="codex-gallery-name">${escapeHtml(name)}</span>
+                <span class="codex-gallery-stat tabular">${escapeHtml(badge)}</span>
+              </div>
+              <div class="codex-gallery-role">${escapeHtml(desc)}</div>
+            </div>
+          </button>
+        `;
+      }).join('') +
+      `
+        <button
+          type="button"
+          class="codex-gallery-card"
+          data-gallery-jump="structures"
+          data-testid="bestiary-tile-seed_cyst"
+        >
+          ${renderAtlasSpriteBox('seed_cyst', t('codex.seedCyst.name'), 48, 'codex-sprite-box-lg')}
+          <div class="codex-gallery-info">
+            <div class="codex-gallery-top">
+              <span class="codex-gallery-name">${escapeHtml(t('codex.seedCyst.name'))}</span>
+              <span class="codex-gallery-stat">${escapeHtml(t('codex.seedCyst.tag'))}</span>
+            </div>
+            <div class="codex-gallery-role">${escapeHtml(t('codex.seedCyst.desc'))}</div>
+          </div>
+        </button>
+      `;
+
+    const defUnitTiles =
+      DEF_UNIT_ORDER.map((uid) => {
+        const def = DEF_UNITS[uid];
+        const name = getDefUnitName(uid);
+        const threat = getDefUnitThreat(uid);
+        return `
+          <button
+            type="button"
+            class="codex-gallery-card compact"
+            data-gallery-jump="defenders"
+            data-testid="bestiary-tile-${def.key}"
+          >
+            ${renderAtlasSpriteBox(def.key, name, 48, 'codex-sprite-box-lg')}
+            <div class="codex-gallery-info">
+              <div class="codex-gallery-top">
+                <span class="codex-gallery-name">${escapeHtml(name)}</span>
+                <span class="codex-gallery-stat tabular">+${def.biomass} ${escapeHtml(unitB)}</span>
+              </div>
+              <div class="codex-gallery-role">${escapeHtml(threat)}</div>
+            </div>
+          </button>
+        `;
+      }).join('') +
+      `
+        <button
+          type="button"
+          class="codex-gallery-card compact"
+          data-gallery-jump="defenders"
+          data-testid="bestiary-tile-dropship"
+        >
+          ${renderAtlasSpriteBox('dropship', t('codex.dropship.name'), 48, 'codex-sprite-box-lg')}
+          <div class="codex-gallery-info">
+            <div class="codex-gallery-top">
+              <span class="codex-gallery-name">${escapeHtml(t('codex.dropship.name'))}</span>
+              <span class="codex-gallery-stat">${escapeHtml(t('codex.dropship.tag'))}</span>
+            </div>
+            <div class="codex-gallery-role">${escapeHtml(t('codex.dropship.desc'))}</div>
+          </div>
+        </button>
+      `;
+
+    const defStructTiles = DEF_STRUCT_ORDER.map((sid) => {
+      const def = DEF_STRUCTURES[sid];
+      const name = getDefStructName(sid);
+      const threat = getDefStructThreat(sid);
+      return `
+        <button
+          type="button"
+          class="codex-gallery-card compact"
+          data-gallery-jump="defenders"
+          data-testid="bestiary-tile-${def.key}"
+        >
+          ${renderAtlasSpriteBox(def.key, name, 48, 'codex-sprite-box-lg')}
+          <div class="codex-gallery-info">
+            <div class="codex-gallery-top">
+              <span class="codex-gallery-name">${escapeHtml(name)}</span>
+              <span class="codex-gallery-stat tabular">+${def.biomass} ${escapeHtml(unitB)}</span>
+            </div>
+            <div class="codex-gallery-role">${escapeHtml(threat)}</div>
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    return `
+      <div class="codex-banner">
+        <span class="codex-banner-dot"></span>
+        <span>${escapeHtml(t('codex.allBanner'))}</span>
+      </div>
+
+      <div class="codex-section-title">${escapeHtml(t('codex.hiveUnitsSection'))} (${STRAIN_LIST.length})</div>
+      <div class="codex-gallery-grid">${strainTiles}</div>
+
+      <div class="codex-section-title">${escapeHtml(t('codex.hiveStructsSection'))} (${HIVE_STRUCT_ORDER.length + 1})</div>
+      <div class="codex-gallery-grid">${hiveStructTiles}</div>
+
+      <div class="codex-section-title">${escapeHtml(t('codex.defUnitsSection'))} (${DEF_UNIT_ORDER.length + 1})</div>
+      <div class="codex-gallery-grid">${defUnitTiles}</div>
+
+      <div class="codex-section-title">${escapeHtml(t('codex.defStructsSection'))} (${DEF_STRUCT_ORDER.length})</div>
+      <div class="codex-gallery-grid">${defStructTiles}</div>
+    `;
   }
 
   private renderStrainsTab(): string {
@@ -415,7 +643,7 @@ export class CodexUI {
       return `
         <article class="codex-card ${unlocked ? '' : 'locked'}" data-testid="codex-strain-${s.key}">
           <div class="codex-card-head">
-            ${renderAtlasSpriteBox(`${s.key}_0`, name)}
+            ${renderAtlasSpriteBox(s.key, name)}
             <div class="codex-card-title-group">
               <div class="codex-card-name-row">
                 <span class="codex-card-name">${escapeHtml(name)}</span>
@@ -543,7 +771,7 @@ export class CodexUI {
       return `
         <article class="codex-card ${upgraded ? 'evolved-card' : ''}" data-testid="codex-struct-${def.key}">
           <div class="codex-card-head">
-            ${renderAtlasSpriteBox(`${def.key}_0`, name)}
+            ${renderAtlasSpriteBox(def.key, name)}
             <div class="codex-card-title-group">
               <div class="codex-card-name-row">
                 <span class="codex-card-name">${escapeHtml(name)}</span>
@@ -562,12 +790,27 @@ export class CodexUI {
       `;
     }).join('');
 
+    const seedCystCard = `
+      <article class="codex-card" data-testid="codex-struct-seed_cyst">
+        <div class="codex-card-head">
+          ${renderAtlasSpriteBox('seed_cyst', t('codex.seedCyst.name'))}
+          <div class="codex-card-title-group">
+            <div class="codex-card-name-row">
+              <span class="codex-card-name">${escapeHtml(t('codex.seedCyst.name'))}</span>
+              <span class="codex-status-pill unlocked">${escapeHtml(t('codex.seedCyst.tag'))}</span>
+            </div>
+            <div class="codex-card-role">${escapeHtml(t('codex.seedCyst.desc'))}</div>
+          </div>
+        </div>
+      </article>
+    `;
+
     return `
       <div class="codex-banner">
         <span class="codex-banner-dot acid"></span>
         <span>${escapeHtml(t('codex.howToUpgrade'))}</span>
       </div>
-      <div class="codex-grid">${cards}</div>
+      <div class="codex-grid">${cards}${seedCystCard}</div>
     `;
   }
 
@@ -585,7 +828,7 @@ export class CodexUI {
       return `
         <article class="codex-card" data-testid="codex-def-unit-${def.key}">
           <div class="codex-card-head">
-            ${renderAtlasSpriteBox(`${def.key}_0`, name)}
+            ${renderAtlasSpriteBox(def.key, name)}
             <div class="codex-card-title-group">
               <div class="codex-card-name-row">
                 <span class="codex-card-name">${escapeHtml(name)}</span>
@@ -612,6 +855,26 @@ export class CodexUI {
       `;
     }).join('');
 
+    const dropshipCard = `
+      <article class="codex-card" data-testid="codex-def-unit-dropship">
+        <div class="codex-card-head">
+          ${renderAtlasSpriteBox('dropship', t('codex.dropship.name'))}
+          <div class="codex-card-title-group">
+            <div class="codex-card-name-row">
+              <span class="codex-card-name">${escapeHtml(t('codex.dropship.name'))}</span>
+              <span class="codex-status-pill locked">${escapeHtml(t('codex.dropship.tag'))}</span>
+            </div>
+            <div class="codex-card-role">${escapeHtml(t('codex.dropship.desc'))}</div>
+          </div>
+        </div>
+
+        <div class="codex-counter">
+          <span class="codex-counter-label">${escapeHtml(t('codex.counterLabel'))}</span>
+          <span>${escapeHtml(t('codex.dropship.counter'))}</span>
+        </div>
+      </article>
+    `;
+
     const structCards = DEF_STRUCT_ORDER.map((sid) => {
       const def = DEF_STRUCTURES[sid];
       const name = getDefStructName(sid);
@@ -623,7 +886,7 @@ export class CodexUI {
       return `
         <article class="codex-card" data-testid="codex-def-struct-${def.key}">
           <div class="codex-card-head">
-            ${renderAtlasSpriteBox(`${def.key}_0`, name)}
+            ${renderAtlasSpriteBox(def.key, name)}
             <div class="codex-card-title-group">
               <div class="codex-card-name-row">
                 <span class="codex-card-name">${escapeHtml(name)}</span>
@@ -656,7 +919,7 @@ export class CodexUI {
         <span>${escapeHtml(t('codex.defendersTip'))}</span>
       </div>
       <div class="codex-section-title">${escapeHtml(t('codex.defUnitsSection'))}</div>
-      <div class="codex-grid">${unitCards}</div>
+      <div class="codex-grid">${unitCards}${dropshipCard}</div>
       <div class="codex-section-title">${escapeHtml(t('codex.defStructsSection'))}</div>
       <div class="codex-grid">${structCards}</div>
     `;

@@ -399,16 +399,19 @@ export class InputController {
       return;
     }
 
-    // G toggles Hive Codex / Field Guide Hub in play or galaxy map
+    // G toggles Bestiary / Field Guide Hub on Title, Galaxy Map, or during Play
     if (code === 'KeyG' && !e.repeat) {
       if (
         !this.session.settingsOpen &&
         !this.session.paused &&
-        (this.session.screen === 'play' || this.session.screen === 'galaxy')
+        (this.session.screen === 'play' ||
+          this.session.screen === 'galaxy' ||
+          this.session.screen === 'title')
       ) {
         e.preventDefault();
         this.hud.setControlsOpen(false);
-        this.codex?.toggle();
+        const defaultTab = this.session.screen === 'play' ? 'strains' : 'all';
+        this.codex?.toggle(this.codex.isOpen() ? undefined : defaultTab);
       }
       return;
     }

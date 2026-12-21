@@ -334,15 +334,27 @@ test.describe('MAWFALL v0.1 End-to-End Campaign & Visual Verification', () => {
       localStorage.removeItem('mawfall_save_v1');
     });
 
-    // 1. Title screen -> switch to Spanish (ES) and screenshot
+    // 1. Title screen -> verify Main Menu Bestiary (all 28 units & buildings with sprites), then switch to ES
     await page.goto('/?seed=9001');
     await page.evaluate(async () => {
       const m = (window as DebugWindow).__MAWFALL__;
       if (m) await m.renderer.atlasReady;
     });
+    await expect(page.getByTestId('btn-title-bestiary')).toBeVisible();
+    await page.getByTestId('btn-title-bestiary').click();
+    await expect(page.getByTestId('codex-modal')).toBeVisible();
+    await expect(page.getByTestId('bestiary-tile-skitterling')).toBeVisible();
+    await expect(page.getByTestId('bestiary-tile-seed_cyst')).toBeVisible();
+    await expect(page.getByTestId('bestiary-tile-dropship')).toBeVisible();
+    await expect(page.getByTestId('bestiary-tile-stronghold')).toBeVisible();
+    await snap(page, '21-title-bestiary.png');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('codex-modal')).toBeHidden();
+
     await expect(page.getByTestId('lang-es')).toBeVisible();
     await page.getByTestId('lang-es').click();
     await expect(page.getByTestId('btn-tutorial')).toContainText(/TUTORIAL/i);
+    await expect(page.getByTestId('btn-title-bestiary')).toContainText(/BESTIARIO/i);
     await snap(page, '14-title-es.png');
 
     // 2. Check Galaxy Map in Spanish

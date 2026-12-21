@@ -15,6 +15,7 @@ import {
   MAP_H,
   MAP_TILES,
   MAP_W,
+  MAX_DEF_STRUCTS,
   MAX_DEF_UNITS,
   MAX_DROPSHIPS,
   MAX_HIVE,
@@ -143,6 +144,8 @@ export class SimWorld {
   readonly bloom = new Uint8Array(MAP_TILES);
   readonly bloomSourceDist = new Uint8Array(MAP_TILES);
   readonly gutBoost = new Uint8Array(MAP_TILES);
+  readonly gutStacks = new Uint8Array(MAP_TILES);
+  readonly gutBonusMult = new Float32Array(MAP_TILES);
   readonly ashTimer = new Float32Array(MAP_TILES);
   readonly hushMask = new Uint8Array(MAP_TILES);
   readonly costGrid = new Uint8Array(MAP_TILES);
@@ -182,9 +185,58 @@ export class SimWorld {
   firstContactTick = -1;
   sortieTriggered: [boolean, boolean, boolean] = [false, false, false];
   readonly dropshipTimers = new Float32Array(MAX_DROPSHIPS);
+  readonly landingPadTimers = new Float32Array(MAX_DEF_STRUCTS);
+  readonly defUnitHomeStruct = new Int32Array(MAX_DEF_UNITS);
+  readonly defStructDirge = new Uint8Array(MAX_DEF_STRUCTS);
+  readonly defUnitDirge = new Uint8Array(MAX_DEF_UNITS);
 
   readonly insight = new Float32Array(DAMAGE_TYPE_COUNT);
   readonly adaptationRank = new Uint8Array(DAMAGE_TYPE_COUNT);
+  readonly insightNotifiedRank = new Uint8Array(DAMAGE_TYPE_COUNT);
+  coldUnitSecAccum = 0;
+  totalAdaptationsEvolved = 0;
+
+  // HUD-friendly gameplay summaries
+  unJammedUplinks = 0;
+  totalUplinks = 0;
+  strongholdsRemaining = 0;
+  totalStrongholds = 0;
+  siloCountdownSec = -1;
+  lastReleaseCount = 0;
+  lastReleaseTick = -1;
+  activeHint: string | null = null;
+  shownHints: Set<string> = new Set();
+
+  // Gameplay narrative / timer / rolling economy internals (zero-alloc)
+  bloomTickAccum = 0;
+  hasActiveAsh = false;
+  cantorFieldTick = 0;
+  landingTargetX = 0;
+  landingTargetY = 0;
+  nextSquadId = 1;
+  firstKillTriggered = false;
+  wallsLineTriggered = false;
+  vitrineChimeTriggered = false;
+  highAlertTriggered = false;
+  reinforcementsTriggered = false;
+  silosArmedTriggered = false;
+  scorchAlertTriggered = false;
+  lastTimelineSampleTick = 0;
+  moteCursor = 0;
+
+  // Rolling 5-second circular buckets for recent kills, reclamation, and spend rates
+  readonly killIncomeBuckets = new Float32Array(5);
+  readonly reclaimIncomeBuckets = new Float32Array(5);
+  readonly spendBuckets = new Float32Array(5);
+  incomeBucketIdx = 0;
+  incomeBucketTicks = 0;
+  incomeElapsedSecs = 0;
+
+  // Preallocated scratch buffers shared across sim subsystems
+  readonly bloomQueue = new Int32Array(MAP_TILES);
+  readonly bloomScratch = new Uint8Array(MAP_TILES);
+  readonly bloomVisit = new Uint16Array(MAP_TILES);
+  bloomVisitEpoch = 0;
 
   stats: SimStats = {
     peakSwarm: 0,
@@ -248,6 +300,8 @@ export class SimWorld {
     this.bloom.fill(0);
     this.bloomSourceDist.fill(255);
     this.gutBoost.fill(0);
+    this.gutStacks.fill(0);
+    this.gutBonusMult.fill(1);
     this.ashTimer.fill(0);
     this.hushMask.fill(0);
     this.costGrid.fill(1);
@@ -281,9 +335,51 @@ export class SimWorld {
     this.firstContactTick = -1;
     this.sortieTriggered = [false, false, false];
     this.dropshipTimers.fill(0);
+    this.landingPadTimers.fill(0);
+    this.defUnitHomeStruct.fill(-1);
+    this.defStructDirge.fill(0);
+    this.defUnitDirge.fill(0);
 
     this.insight.fill(0);
     this.adaptationRank.fill(0);
+    this.insightNotifiedRank.fill(0);
+    this.coldUnitSecAccum = 0;
+    this.totalAdaptationsEvolved = 0;
+
+    this.unJammedUplinks = 0;
+    this.totalUplinks = 0;
+    this.strongholdsRemaining = 0;
+    this.totalStrongholds = 0;
+    this.siloCountdownSec = -1;
+    this.lastReleaseCount = 0;
+    this.lastReleaseTick = -1;
+    this.activeHint = null;
+    this.shownHints.clear();
+
+    this.bloomTickAccum = 0;
+    this.hasActiveAsh = false;
+    this.cantorFieldTick = 0;
+    this.landingTargetX = 0;
+    this.landingTargetY = 0;
+    this.nextSquadId = 1;
+    this.firstKillTriggered = false;
+    this.wallsLineTriggered = false;
+    this.vitrineChimeTriggered = false;
+    this.highAlertTriggered = false;
+    this.reinforcementsTriggered = false;
+    this.silosArmedTriggered = false;
+    this.scorchAlertTriggered = false;
+    this.lastTimelineSampleTick = 0;
+    this.moteCursor = 0;
+
+    this.killIncomeBuckets.fill(0);
+    this.reclaimIncomeBuckets.fill(0);
+    this.spendBuckets.fill(0);
+    this.incomeBucketIdx = 0;
+    this.incomeBucketTicks = 0;
+    this.incomeElapsedSecs = 0;
+    this.bloomVisit.fill(0);
+    this.bloomVisitEpoch = 0;
 
     this.stats = {
       peakSwarm: 0,
@@ -1215,6 +1311,27 @@ export class SimWorld {
     });
     if (this.feed.length > MAX_FEED_MESSAGES) {
       this.feed.splice(0, this.feed.length - MAX_FEED_MESSAGES);
+    }
+  }
+
+  /** Records biomass spent this tick into the 5s rolling spend rate tracker. */
+  recordSpend(amount: number): void {
+    if (amount > 0) {
+      this.spendBuckets[this.incomeBucketIdx] += amount;
+    }
+  }
+
+  /** Records kill biomass gained this tick into the 5s rolling kills rate tracker. */
+  recordKillIncome(amount: number): void {
+    if (amount > 0) {
+      this.killIncomeBuckets[this.incomeBucketIdx] += amount;
+    }
+  }
+
+  /** Records Bloom death reclamation biomass into the 5s rolling reclamation rate tracker. */
+  recordReclaimIncome(amount: number): void {
+    if (amount > 0) {
+      this.reclaimIncomeBuckets[this.incomeBucketIdx] += amount;
     }
   }
 }

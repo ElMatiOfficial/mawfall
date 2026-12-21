@@ -35,3 +35,13 @@
 ## ADR-007: Zero Synthesized Music — Pure Unpitched SFX & Human Soundtrack Cue Sheet
 - **Decision**: Removed all pitched musical chord synthesis from `src/audio/choir.ts` (replacing the 24-voice D minor choir drone with an unpitched organic swarm-rustle & air-rumble ambience SFX + rush/thump wave release) and replaced the 5-note musical chord in `src/audio/sfx.ts` (`playEvolveChime`) with an unpitched biological mutation SFX.
 - **Rationale**: Music will be composed by a human artist and integrated later. Removing every pitched chord/drone ensures zero synthesized music is shipped and guarantees SFX never clash harmonically with the human soundtrack regardless of key. Full cue list logged in `docs/AUDIO_MUSIC_BRIEF.md`.
+
+## ADR-008: Global Hive-Wide Structure Evolutions & Visual Bilingual Hive Codex Hub
+- **Decision**:
+  1. Replaced individual per-building upgrades for Birthing Pits, Gut Pools, and Choir Spires with **global hive-wide evolutions** (`world.structUpgraded[kind]`):
+     - **Dilated Pits** (`450 B`): upgrades **all** existing and future Birthing Pits (`+50%` batch size).
+     - **Deep Guts** (`500 B`): upgrades **all** existing and future Gut Pools (`+100%` flora absorption).
+     - **Resonant Spires** (`600 B`): upgrades **all** existing and future Choir Spires (`Hush r18`, `Bloom r10`).
+  2. Individual structure selection now focuses purely on switching the spawned **strain** of each Birthing Pit (plus quick access to its global evolution and the Codex).
+  3. Added a 3-tab visual bilingual **Hive Codex** (`src/ui/codex.ts`, hotkey `G`, Top Bar button, and Galaxy Map button) showcasing cropped atlas sprites, stats, abilities, live global evolution buttons, and Compact defender counters for all 7 strains, 5 hive structures, and 14 enemy/fauna types.
+- **Rationale**: Late-game hives place 30–50 Birthing Pits and 10–15 Choir Spires; clicking each structure individually turned economic scaling into tedious micro against Pillar 2 ("the hive is a machine you tune"). Higher-cost global evolutions preserve economic tension while keeping all 3 Act I worlds 3★ winnable under par (`Oriel 11:33`, `Rimeholt 08:56`, `Vitrine 06:11`), and the Codex gives new players a clean visual hub without cluttering the live HUD.

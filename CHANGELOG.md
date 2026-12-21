@@ -2,6 +2,14 @@
 
 All notable changes to MAWFALL are documented in this file.
 
+## [0.1.1] - 2026-12-21
+### Quality-of-Life, Localization, Tutorial & Codex
+- **Global Hive-Wide Structure Evolutions**: Upgraded Birthing Pits (`Dilated Pits`, 450 B), Gut Pools (`Deep Guts`, 500 B), and Choir Spires (`Resonant Spires`, 600 B) now evolve **all existing and future** structures of that type in one click from the Left Build Palette, Structure Inspector, or Hive Codex. Individual selection is now only needed to assign each Birthing Pit's strain.
+- **Bilingual Visual Hive Codex (`G`)**: Added a 3-tab Field Guide Hub (`Strains`, `Structures`, `Compact Foes`) with real sprites from `atlas.png`, stat pills, abilities, live global evolution buttons, and enemy counterplay tips—accessible from the Top Bar, Galaxy Map, Structure Inspector, or `G` hotkey.
+- **English / Spanish (`EN | ES`) Support**: Added full runtime localization across Title, Galaxy Map, Briefings, Landing, HUD, Event Feed, Tutorial, Codex, Archive, Tally, Settings, and Controls.
+- **Interactive 7-Step Tutorial (`Cinder-Zero`)**: Added a fast-paced training moon with guided step banners and pulsing HUD highlights, plus a `?` Controls popover and decluttered HUD.
+- **Pure SFX Audio (Zero Synthesized Music)**: Removed all pitched musical chords/drones in favor of unpitched swarm rustle/rumble ambience and combat/UI SFX, paired with a human-composer soundtrack cue sheet (`docs/AUDIO_MUSIC_BRIEF.md`).
+
 ## [0.1.0] - 2026-12-20
 ### M0 — Foundation
 - Saved verbatim v0.1 brief as `docs/GDD.md`; created `CLAUDE.md`, `docs/DECISIONS.md`, `docs/LORE.md`, `docs/ART_BIBLE.md`, `docs/ROADMAP.md`, and CI workflow.

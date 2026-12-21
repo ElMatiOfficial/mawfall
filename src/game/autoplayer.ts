@@ -26,15 +26,17 @@ import {
   birthCantor,
   canEvolveAdaptation,
   canPlaceStructure,
+  canUpgradeStructureType,
   evolveAdaptation,
   getMusterCounts,
+  isStructureTypeUpgraded,
   placeStructure,
   releaseWave,
   selectLandingZone,
   setAutoRelease,
   setMusterPoint,
   setWaveTarget,
-  upgradeStructure,
+  upgradeStructureType,
 } from '../sim/simulation';
 import type { PlanetId } from '../sim/types';
 import type { SimWorld } from '../sim/world';
@@ -742,14 +744,17 @@ export class Autoplayer {
       }
     }
 
-    // 2. Resonant Spire upgrade if it immediately Hushes an un-jammed Uplink (within 18 tiles)
-    const resonantCost = HIVE_STRUCTURES[HiveStructId.ChoirSpire].upgradeCost ?? 250;
-    const hushSpireId = this.findSpireToHushUplink(world);
-    if (hushSpireId !== -1) {
-      if (world.biomass >= resonantCost && upgradeStructure(world, hushSpireId)) {
-        return true;
+    // 2. Global Resonant Spires evolution if it immediately Hushes an un-jammed Uplink (within r18)
+    if (
+      !isStructureTypeUpgraded(world, HiveStructId.ChoirSpire) &&
+      this.findSpireToHushUplink(world) !== -1
+    ) {
+      if (world.biomass >= 620 && canUpgradeStructureType(world, HiveStructId.ChoirSpire)) {
+        if (upgradeStructureType(world, HiveStructId.ChoirSpire)) {
+          return true;
+        }
       }
-      if (world.unJammedUplinks > 0 && world.biomass >= 120) {
+      if (world.unJammedUplinks > 0 && pitCount >= 4 && world.biomass >= 420) {
         return false; // save briefly to immediately Hush the Uplink
       }
     }
@@ -775,7 +780,45 @@ export class Autoplayer {
       }
     }
 
-    // 5. Scale Birthing Pits smoothly with income & biomass
+    // 5. Global Hive-Wide Structure Evolutions (once per planet, upgrades all existing & future)
+    // 5a. Deep Guts (500 B): +100% absorption across all Gut Pools
+    if (
+      !isStructureTypeUpgraded(world, HiveStructId.GutPool) &&
+      gutCount >= 3 &&
+      pitCount >= 5 &&
+      world.biomass >= 540 &&
+      canUpgradeStructureType(world, HiveStructId.GutPool)
+    ) {
+      if (upgradeStructureType(world, HiveStructId.GutPool)) {
+        return true;
+      }
+    }
+
+    // 5b. Dilated Pits (450 B): +50% spawn batch size across all Birthing Pits
+    if (
+      !isStructureTypeUpgraded(world, HiveStructId.BirthingPit) &&
+      pitCount >= 6 &&
+      world.biomass >= 490 &&
+      canUpgradeStructureType(world, HiveStructId.BirthingPit)
+    ) {
+      if (upgradeStructureType(world, HiveStructId.BirthingPit)) {
+        return true;
+      }
+    }
+
+    // 5c. Resonant Spires (600 B): Hush r18 & Bloom r10 across all Choir Spires
+    if (
+      !isStructureTypeUpgraded(world, HiveStructId.ChoirSpire) &&
+      spireCount >= 4 &&
+      world.biomass >= 620 &&
+      canUpgradeStructureType(world, HiveStructId.ChoirSpire)
+    ) {
+      if (upgradeStructureType(world, HiveStructId.ChoirSpire)) {
+        return true;
+      }
+    }
+
+    // 6. Scale Birthing Pits smoothly with income & biomass
     const healthyIncome =
       income.totalPerSec >= income.spendRatePerSec * 0.72 || world.biomass >= 160;
     if (pitCount < MAX_PITS && world.biomass >= pitCost && (pitCount < 6 || healthyIncome)) {
@@ -785,33 +828,7 @@ export class Autoplayer {
       }
     }
 
-    // 6. Upgrade high-value Gut Pools to Deep Gut (200 B)
-    const deepGutCost = HIVE_STRUCTURES[HiveStructId.GutPool].upgradeCost ?? 200;
-    if (pitCount >= 4 && world.biomass >= deepGutCost + 40) {
-      const gutId = this.findBestGutToUpgrade(world, 1000);
-      if (gutId !== -1 && upgradeStructure(world, gutId)) {
-        return true;
-      }
-    }
-
-    // 7. Upgrade Birthing Pits to Dilated Pit (150 B) for explosive swarm density
-    const dilatedCost = HIVE_STRUCTURES[HiveStructId.BirthingPit].upgradeCost ?? 150;
-    if (pitCount >= 5 && world.biomass >= dilatedCost + 40) {
-      const pitId = this.findBestPitToUpgrade(world);
-      if (pitId !== -1 && upgradeStructure(world, pitId)) {
-        return true;
-      }
-    }
-
-    // 8. Late-game Resonant Spire upgrades to push Bloom & Hush further
-    if (spireCount >= 4 && world.biomass >= resonantCost + 140) {
-      const spireId = this.findForwardSpireToUpgrade(world, targetX, targetY);
-      if (spireId !== -1 && upgradeStructure(world, spireId)) {
-        return true;
-      }
-    }
-
-    // 9. Overflow biomass -> extra Choir Spire for even higher Will cap
+    // 7. Overflow biomass -> extra Choir Spire for even higher Will cap
     if (spireCount < MAX_SPIRES && world.biomass >= 360) {
       if (this.tryPlaceChoirSpire(world, anchorCount, broodX, broodY, targetX, targetY)) {
         return true;
@@ -1211,6 +1228,7 @@ export class Autoplayer {
   }
 
   private findSpireToHushUplink(world: SimWorld): number {
+    if (isStructureTypeUpgraded(world, HiveStructId.ChoirSpire)) return -1;
     const hs = world.hiveStructs;
     const ds = world.defStructs;
     const resonantRadiusPx = ECONOMY_CONFIG.resonantSpireHushRadius * TILE_SIZE;
@@ -1230,62 +1248,6 @@ export class Autoplayer {
       }
     }
     return -1;
-  }
-
-  private findBestGutToUpgrade(world: SimWorld, minFloraScore: number): number {
-    const hs = world.hiveStructs;
-    let bestId = -1;
-    let bestScore = minFloraScore;
-
-    for (let i = 0; i < hs.activeCount; i++) {
-      const id = hs.activeList[i];
-      if (hs.kind[id] !== HiveStructId.GutPool || hs.upgraded[id] === 1) continue;
-      const score = this.scoreFloraDisc(world, hs.tileX[id] + 1, hs.tileY[id] + 1);
-      if (score > bestScore) {
-        bestScore = score;
-        bestId = id;
-      }
-    }
-    return bestId;
-  }
-
-  private findBestPitToUpgrade(world: SimWorld): number {
-    const hs = world.hiveStructs;
-    // Prioritize upgrading non-fodder high-impact pits first, then Skitterling pits for huge swarm volume
-    let bestId = -1;
-    let bestPriority = -1;
-
-    for (let i = 0; i < hs.activeCount; i++) {
-      const id = hs.activeList[i];
-      if (hs.kind[id] !== HiveStructId.BirthingPit || hs.upgraded[id] === 1) continue;
-      const st = hs.spawnStrain[id];
-      let prio = 1;
-      if (st === StrainId.Retcher || st === StrainId.Scythejaw) prio = 4;
-      else if (st === StrainId.Bulwark || st === StrainId.Murmur) prio = 3;
-      else if (st === StrainId.Skitterling) prio = 2;
-      if (prio > bestPriority) {
-        bestPriority = prio;
-        bestId = id;
-      }
-    }
-    return bestId;
-  }
-
-  private findForwardSpireToUpgrade(world: SimWorld, targetX: number, targetY: number): number {
-    const hs = world.hiveStructs;
-    let bestId = -1;
-    let bestD2 = Infinity;
-
-    for (let i = 0; i < hs.activeCount; i++) {
-      const id = hs.activeList[i];
-      if (hs.kind[id] !== HiveStructId.ChoirSpire || hs.upgraded[id] === 1) continue;
-      const d2 = distSq(hs.x[id], hs.y[id], targetX, targetY);
-      if (d2 < bestD2) {
-        bestD2 = d2;
-        bestId = id;
-      }
-    }
-    return bestId;
   }
 
   private isPointSafeFromTurrets(

@@ -51,11 +51,14 @@ import { spawnDefenderSquad, stepDefenderAI } from './defenderAI';
 import {
   birthCantor,
   canPlaceStructure,
+  canUpgradeStructureType,
+  isStructureTypeUpgraded,
   placeStructure,
   recomputeWill,
   setPitStrain,
   stepEconomy,
   upgradeStructure,
+  upgradeStructureType,
 } from './economy';
 import {
   cycleAutoRelease,
@@ -84,11 +87,13 @@ export {
   birthCantor,
   canEvolveAdaptation,
   canPlaceStructure,
+  canUpgradeStructureType,
   cycleAutoRelease,
   evolveAdaptation,
   getAdaptationCost,
   getAdaptationThreshold,
   getMusterCounts,
+  isStructureTypeUpgraded,
   placeStructure,
   recallAllWaves,
   releaseWave,
@@ -99,6 +104,7 @@ export {
   TUTORIAL_STEP_COUNT,
   TUTORIAL_STEPS,
   upgradeStructure,
+  upgradeStructureType,
   type TutorialStepId,
 };
 

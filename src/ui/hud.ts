@@ -24,6 +24,7 @@ import {
   onLanguageChange,
   t,
   TUTORIAL_STEP_COUNT,
+  type I18nKey,
 } from '../data/i18n';
 import { getPlanet } from '../data/planets/index';
 import { PIT_STRAIN_LIST, STRAINS } from '../data/strains';
@@ -53,6 +54,7 @@ import {
 import {
   birthCantor,
   canEvolveAdaptation,
+  canUpgradeStructureType,
   cycleAutoRelease,
   debugAddBiomass,
   debugInstantLoss,
@@ -62,13 +64,15 @@ import {
   getAdaptationCost,
   getAdaptationThreshold,
   getMusterCounts,
+  isStructureTypeUpgraded,
   recallAllWaves,
   releaseWave,
   setPitStrain,
-  upgradeStructure,
+  upgradeStructureType,
 } from '../sim/simulation';
 import type { PlanetId } from '../sim/types';
 import type { AutoReleaseThreshold, SimWorld } from '../sim/world';
+import type { CodexTab } from './codex';
 import type { EventFeedUI } from './feed';
 import {
   createDamageTypeIconSvg,
@@ -120,7 +124,15 @@ interface BuildBtnRefs {
   btn: HTMLButtonElement;
   nameEl: HTMLDivElement;
   costEl: HTMLDivElement;
+  upgradeBtn: HTMLButtonElement;
+  lastUpgradeState: string;
 }
+
+const EVOLVED_BADGE_KEYS: Partial<Record<HiveStructType, I18nKey>> = {
+  [HiveStructId.BirthingPit]: 'hud.evolvedBadge.birthing_pit',
+  [HiveStructId.GutPool]: 'hud.evolvedBadge.gut_pool',
+  [HiveStructId.ChoirSpire]: 'hud.evolvedBadge.choir_spire',
+};
 
 interface AdaptRowRefs {
   damageType: DamageKind;
@@ -152,6 +164,7 @@ export class HudUI {
 
   private readonly audio: AudioEngine | null;
   private readonly feed: EventFeedUI | null;
+  private readonly onOpenCodex: ((tab?: CodexTab) => void) | null;
 
   private lastWorld: SimWorld | null = null;
   private lastSession: GameSession | null = null;
@@ -194,6 +207,7 @@ export class HudUI {
   private readonly timerParEl: HTMLSpanElement;
   private readonly speedBtns: Map<number, HTMLButtonElement> = new Map();
   private readonly speed10Btn: HTMLButtonElement;
+  private readonly codexBtn: HTMLButtonElement;
   private readonly controlsBtn: HTMLButtonElement;
   private readonly controlsPopoverEl: HTMLDivElement;
   private readonly muteBtn: HTMLButtonElement;
@@ -274,11 +288,13 @@ export class HudUI {
     parent: HTMLElement,
     session: GameSession,
     audio?: AudioEngine | null,
-    feed?: EventFeedUI | null
+    feed?: EventFeedUI | null,
+    onOpenCodex?: (tab?: CodexTab) => void
   ) {
     this.lastSession = session;
     this.audio = audio ?? null;
     this.feed = feed ?? null;
+    this.onOpenCodex = onOpenCodex ?? null;
     this.debugVisible = false;
 
     this.rootEl = document.createElement('div');
@@ -351,6 +367,7 @@ export class HudUI {
           <button type="button" class="btn btn-sm speed-btn" data-speed="10" id="hud-speed-10" style="display:none;">10×</button>
         </div>
         <div class="hud-icon-cluster">
+          <button type="button" class="btn btn-sm btn-codex" id="hud-btn-codex" data-testid="btn-codex"></button>
           <button type="button" class="btn btn-sm btn-icon" id="hud-btn-controls" data-testid="btn-controls" aria-expanded="false">?</button>
           <button type="button" class="btn btn-sm btn-icon" id="hud-btn-mute">🔊</button>
           <button type="button" class="btn btn-sm btn-icon" id="hud-btn-settings">⚙</button>
@@ -399,6 +416,7 @@ export class HudUI {
     this.timerEl = topBar.querySelector<HTMLSpanElement>('#hud-timer-now')!;
     this.timerParEl = topBar.querySelector<HTMLSpanElement>('#hud-timer-par')!;
     this.speed10Btn = topBar.querySelector<HTMLButtonElement>('#hud-speed-10')!;
+    this.codexBtn = topBar.querySelector<HTMLButtonElement>('#hud-btn-codex')!;
     this.controlsBtn = topBar.querySelector<HTMLButtonElement>('#hud-btn-controls')!;
     this.muteBtn = topBar.querySelector<HTMLButtonElement>('#hud-btn-mute')!;
     this.settingsBtn = topBar.querySelector<HTMLButtonElement>('#hud-btn-settings')!;
@@ -411,6 +429,12 @@ export class HudUI {
         this.audio?.playUiClick(1.0 + spd * 0.04);
         this.lastSession?.setSpeed(spd);
       });
+    });
+
+    this.codexBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setControlsOpen(false);
+      this.onOpenCodex?.();
     });
 
     this.controlsBtn.addEventListener('click', (e) => {
@@ -518,6 +542,9 @@ export class HudUI {
     };
 
     for (const def of BUILDABLE_STRUCTURES) {
+      const slot = document.createElement('div');
+      slot.className = 'build-slot';
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'build-btn';
@@ -527,7 +554,7 @@ export class HudUI {
       if (dataBuild) btn.setAttribute('data-build', dataBuild);
 
       btn.innerHTML = `
-        ${createHiveBuildIconSvg(def.id, 22)}
+        ${createHiveBuildIconSvg(def.id, 20)}
         <div class="build-btn-info">
           <div class="build-btn-name"></div>
           <div class="build-btn-cost tabular"></div>
@@ -541,8 +568,28 @@ export class HudUI {
         this.audio?.playUiClick(1.06);
         this.setBuildMode(this.buildMode === def.id ? null : def.id);
       });
-      this.buildBtns.set(def.id, { btn, nameEl, costEl });
-      palette.appendChild(btn);
+
+      const upgradeBtn = document.createElement('button');
+      upgradeBtn.type = 'button';
+      upgradeBtn.className = 'build-upgrade-btn tabular';
+      upgradeBtn.setAttribute('data-testid', `upgrade-all-${def.key}`);
+      upgradeBtn.disabled = true;
+      upgradeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!this.lastWorld) return;
+        if (upgradeStructureType(this.lastWorld, def.id)) {
+          this.audio?.playEvolveChime();
+          this.lastInspectorKey = '';
+          this.updateBuildPalette(this.lastWorld);
+          this.updateInspector(this.lastWorld);
+        } else {
+          this.audio?.playUiClick(0.72);
+        }
+      });
+
+      slot.append(btn, upgradeBtn);
+      this.buildBtns.set(def.id, { btn, nameEl, costEl, upgradeBtn, lastUpgradeState: '' });
+      palette.appendChild(slot);
     }
 
     this.cantorBuildBtn = document.createElement('button');
@@ -904,6 +951,8 @@ export class HudUI {
     this.alarmHushedEl.title = t('hud.hushedTitle');
     this.alarmSiloEl.textContent = t('hud.siloArmed');
 
+    this.codexBtn.innerHTML = `${escapeHtml(t('codex.btn'))} <span class="hotkey-pill">G</span>`;
+    this.codexBtn.title = t('hud.codexTitle');
     this.controlsBtn.title = t('hud.controlsTitle');
     this.muteBtn.title = t('hud.muteTitle');
     this.settingsBtn.title = t('hud.settingsTitle');
@@ -918,6 +967,9 @@ export class HudUI {
       refs.nameEl.textContent = getHiveStructShortName(def.id);
       refs.costEl.textContent = `${def.cost} ${unitB}`;
       refs.btn.title = `${getHiveStructName(def.id)} (${def.cost} ${unitB}) — ${getHiveStructDesc(def.id)}`;
+      refs.upgradeBtn.title = `${getHiveStructUpgradeName(def.id)} — ${getHiveStructUpgradeDesc(def.id)}`;
+      refs.upgradeBtn.textContent = t('hud.upgradeAll', { cost: def.upgradeCost ?? 0 });
+      refs.lastUpgradeState = '';
     }
     const cantorDef = STRAINS[StrainId.Cantor];
     this.cantorNameEl.textContent = t('hud.cantorShort');
@@ -962,6 +1014,7 @@ export class HudUI {
     // Immediately re-sync dynamic panels if active
     if (this.lastWorld && this.lastSession && this.visible) {
       this.updateTopBar(this.lastWorld, this.lastSession);
+      this.updateBuildPalette(this.lastWorld);
       this.updateMusterPanel(this.lastWorld);
       this.updateAdaptationPanel(this.lastWorld);
       this.updateInspector(this.lastWorld);
@@ -1216,12 +1269,32 @@ export class HudUI {
   }
 
   private updateBuildPalette(world: SimWorld): void {
+    const lang = getLanguage();
     for (const def of BUILDABLE_STRUCTURES) {
       const refs = this.buildBtns.get(def.id);
       if (!refs) continue;
       const canAfford = world.biomass >= def.cost;
       refs.btn.classList.toggle('unaffordable', !canAfford);
       refs.btn.classList.toggle('active', this.buildMode === def.id);
+
+      const evolved = isStructureTypeUpgraded(world, def.id);
+      const canUpg = !evolved && canUpgradeStructureType(world, def.id);
+      const upgKey = `${lang}:${evolved ? 1 : 0}:${canUpg ? 1 : 0}`;
+      if (upgKey !== refs.lastUpgradeState) {
+        refs.lastUpgradeState = upgKey;
+        if (evolved) {
+          const badgeKey = EVOLVED_BADGE_KEYS[def.id] ?? 'hud.allUpgraded';
+          refs.upgradeBtn.disabled = true;
+          refs.upgradeBtn.classList.add('build-upgrade-done');
+          refs.upgradeBtn.classList.remove('affordable');
+          refs.upgradeBtn.textContent = t(badgeKey);
+        } else {
+          refs.upgradeBtn.disabled = !canUpg;
+          refs.upgradeBtn.classList.remove('build-upgrade-done');
+          refs.upgradeBtn.classList.toggle('affordable', canUpg);
+          refs.upgradeBtn.textContent = t('hud.upgradeAll', { cost: def.upgradeCost ?? 0 });
+        }
+      }
     }
 
     const cantorUnlocked = world.bonuses.unlockedStrains.includes(StrainId.Cantor);
@@ -1359,10 +1432,9 @@ export class HudUI {
     const def = HIVE_STRUCTURES[kind];
     const hp = Math.ceil(hs.hp[id]);
     const maxHp = Math.max(1, Math.ceil(hs.maxHp[id]));
-    const upgraded = hs.upgraded[id] > 0;
+    const upgraded = isStructureTypeUpgraded(world, kind);
     const spawnStrain = hs.spawnStrain[id] as StrainType;
-    const canAffordUpgrade =
-      !upgraded && def.upgradeCost !== undefined && world.biomass >= def.upgradeCost;
+    const canAffordUpgrade = !upgraded && canUpgradeStructureType(world, kind);
     const cantorUnlocked = world.bonuses.unlockedStrains.includes(StrainId.Cantor);
     const liveCantors =
       kind === HiveStructId.Broodheart && cantorUnlocked ? this.countLiveCantors(world) : 0;
@@ -1390,16 +1462,20 @@ export class HudUI {
       const unitB = t('common.biomassUnit');
       const upgradeName = getHiveStructUpgradeName(kind);
       const upgradeDesc = getHiveStructUpgradeDesc(kind);
-      const displayName = upgraded && upgradeName ? upgradeName : getHiveStructName(kind);
+      const displayName = getHiveStructName(kind);
+      const codexTab: CodexTab = kind === HiveStructId.BirthingPit ? 'strains' : 'structures';
 
       let pitPickerHtml = '';
       if (kind === HiveStructId.BirthingPit) {
         const chips = PIT_STRAIN_LIST.filter((s) => world.bonuses.unlockedStrains.includes(s.id))
           .map((s) => {
+            const effBatch = upgraded
+              ? Math.round(s.batch * ECONOMY_CONFIG.dilatedPitBatchMult)
+              : s.batch;
             const title = t('hud.pitStrainTitle', {
               role: getStrainRole(s.id),
               cost: s.cost,
-              batch: s.batch,
+              batch: effBatch,
               interval: s.interval,
               ability: getStrainAbility(s.id),
             });
@@ -1420,11 +1496,22 @@ export class HudUI {
 
       let actionHtml = '';
       if (!upgraded && upgradeName && def.upgradeCost !== undefined) {
+        const upgradeBtnLabel =
+          kind === HiveStructId.BirthingPit
+            ? t('hud.evolveAllPits', { cost: def.upgradeCost })
+            : t('hud.evolveAll', { cost: def.upgradeCost });
         actionHtml = `
           <div class="inspector-actions">
             <span class="inspector-desc">${escapeHtml(upgradeDesc)}</span>
-            <button type="button" class="btn btn-sm btn-acid" id="insp-upgrade" ${canAffordUpgrade ? '' : 'disabled'}>
-              ${escapeHtml(upgradeName)} · ${def.upgradeCost} ${unitB}
+            <button
+              type="button"
+              class="btn btn-sm btn-acid"
+              id="insp-upgrade"
+              data-testid="insp-evolve-all"
+              title="${escapeHtml(t('hud.globalUpgradeTip'))}"
+              ${canAffordUpgrade ? '' : 'disabled'}
+            >
+              ${escapeHtml(upgradeBtnLabel)}
             </button>
           </div>
         `;
@@ -1440,23 +1527,32 @@ export class HudUI {
         `;
       }
 
+      const bodyDesc =
+        upgraded && upgradeDesc ? `${getHiveStructDesc(kind)} · ${upgradeDesc}` : getHiveStructDesc(kind);
+
       this.inspectorEl.innerHTML = `
         <div class="inspector-top">
           <div class="inspector-title-group">
             ${createHiveBuildIconSvg(kind, 22)}
             <span class="inspector-name">${escapeHtml(displayName)}</span>
-            ${upgraded ? `<span class="inspector-badge">${escapeHtml(t('hud.upgraded'))}</span>` : ''}
+            ${upgraded ? `<span class="inspector-badge">${escapeHtml(t('hud.allUpgraded'))}</span>` : ''}
           </div>
-          <div style="display:flex;align-items:center;gap:10px;">
+          <div style="display:flex;align-items:center;gap:6px;">
             <span class="font-mono tabular" id="insp-hp-text" style="font-size:0.8em;color:var(--text-secondary);">${escapeHtml(t('hud.hpArm', { hp, maxHp, armor: def.armor }))}</span>
+            <button type="button" class="btn btn-sm btn-ghost insp-codex-btn" id="insp-codex" data-testid="insp-codex-link" title="${escapeHtml(t('hud.codexTitle'))}">? ${escapeHtml(t('hud.openCodexGuide'))}</button>
             <button type="button" class="btn btn-sm btn-ghost" id="insp-close" aria-label="${escapeHtml(t('common.close'))}">✕</button>
           </div>
         </div>
         <div class="inspector-hp-bar"><div class="inspector-hp-fill" id="insp-hp-fill" style="width:${((hp / maxHp) * 100).toFixed(1)}%;"></div></div>
-        <div class="inspector-desc">${escapeHtml(getHiveStructDesc(kind))}</div>
+        <div class="inspector-desc">${escapeHtml(bodyDesc)}</div>
         ${pitPickerHtml}
         ${actionHtml}
       `;
+
+      this.inspectorEl.querySelector('#insp-codex')?.addEventListener('click', () => {
+        this.setControlsOpen(false);
+        this.onOpenCodex?.(codexTab);
+      });
 
       this.inspectorEl.querySelector('#insp-close')?.addEventListener('click', () => {
         this.audio?.playUiClick(0.9);
@@ -1474,9 +1570,10 @@ export class HudUI {
       });
 
       this.inspectorEl.querySelector('#insp-upgrade')?.addEventListener('click', () => {
-        if (this.lastWorld && upgradeStructure(this.lastWorld, id)) {
+        if (this.lastWorld && upgradeStructureType(this.lastWorld, kind)) {
           this.audio?.playEvolveChime();
           this.lastInspectorKey = '';
+          this.updateBuildPalette(this.lastWorld);
         }
       });
 
@@ -1720,7 +1817,7 @@ export class HudUI {
       const id = hs.activeList[i];
       if (hs.kind[id] === HiveStructId.ChoirSpire) {
         const tiles =
-          hs.upgraded[id] > 0
+          isStructureTypeUpgraded(world, HiveStructId.ChoirSpire) || hs.upgraded[id] > 0
             ? ECONOMY_CONFIG.resonantSpireHushRadius
             : HIVE_STRUCTURES[HiveStructId.ChoirSpire].hushRadius;
         ctx.beginPath();

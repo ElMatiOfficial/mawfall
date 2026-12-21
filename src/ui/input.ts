@@ -28,6 +28,7 @@ import {
   setWaveTarget,
 } from '../sim/simulation';
 import type { SimWorld } from '../sim/world';
+import type { CodexUI } from './codex';
 import type { HudUI } from './hud';
 import type { ScreensUI } from './screens';
 
@@ -81,6 +82,7 @@ export class InputController {
   private readonly hud: HudUI;
   private readonly screens: ScreensUI | null;
   private readonly audio: AudioEngine | null;
+  private readonly codex: CodexUI | null;
 
   private readonly keysDown = new Set<string>();
   private readonly worldScratch: Vec2 = { x: 0, y: 0 };
@@ -120,7 +122,8 @@ export class InputController {
     session: GameSession,
     hud: HudUI,
     screens?: ScreensUI | null,
-    audio?: AudioEngine | null
+    audio?: AudioEngine | null,
+    codex?: CodexUI | null
   ) {
     this.canvas = canvas;
     this.camera = camera;
@@ -129,6 +132,7 @@ export class InputController {
     this.hud = hud;
     this.screens = screens ?? null;
     this.audio = audio ?? null;
+    this.codex = codex ?? null;
 
     this.onKeyDownBound = (e) => this.handleKeyDown(e);
     this.onKeyUpBound = (e) => this.handleKeyUp(e);
@@ -186,13 +190,19 @@ export class InputController {
 
   private canControlCamera(): boolean {
     const s = this.session;
-    if (s.settingsOpen || s.paused) return false;
+    if (s.settingsOpen || s.paused || this.codex?.isOpen()) return false;
     return s.screen === 'play' || s.screen === 'landing';
   }
 
   private canControlGameplay(): boolean {
     const s = this.session;
-    return s.screen === 'play' && !s.paused && !s.settingsOpen && this.world.phase === 'play';
+    return (
+      s.screen === 'play' &&
+      !s.paused &&
+      !s.settingsOpen &&
+      !this.codex?.isOpen() &&
+      this.world.phase === 'play'
+    );
   }
 
   private updateCanvasLocalCoords(clientX: number, clientY: number): void {
@@ -359,11 +369,15 @@ export class InputController {
       return;
     }
 
-    // Escape / P modal & pause handling
+    // Escape / G / P modal, Codex & pause handling
     if (code === 'Escape' && !e.repeat) {
       e.preventDefault();
       if (this.session.settingsOpen) {
         this.session.setSettingsOpen(false);
+        return;
+      }
+      if (this.codex?.isOpen()) {
+        this.codex.close();
         return;
       }
       if (this.session.screen === 'play') {
@@ -384,6 +398,23 @@ export class InputController {
       }
       return;
     }
+
+    // G toggles Hive Codex / Field Guide Hub in play or galaxy map
+    if (code === 'KeyG' && !e.repeat) {
+      if (
+        !this.session.settingsOpen &&
+        !this.session.paused &&
+        (this.session.screen === 'play' || this.session.screen === 'galaxy')
+      ) {
+        e.preventDefault();
+        this.hud.setControlsOpen(false);
+        this.codex?.toggle();
+      }
+      return;
+    }
+
+    // Ignore remaining hotkeys while Codex modal is open
+    if (this.codex?.isOpen()) return;
 
     if (code === 'KeyP' && !e.repeat) {
       if (!this.session.settingsOpen && (this.session.screen === 'play' || this.session.screen === 'landing')) {

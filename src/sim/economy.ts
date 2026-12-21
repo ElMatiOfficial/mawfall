@@ -188,6 +188,8 @@ export function placeStructure(
   );
   if (id === -1) return -1;
 
+  world.hiveStructs.upgraded[id] = world.structUpgraded[kind];
+
   world.biomass -= def.cost;
   world.recordSpend(def.cost);
   world.bloomDirty = true;
@@ -201,27 +203,74 @@ export function placeStructure(
 }
 
 /**
- * Upgrades a Hive structure (Dilated Pit 150 B, Deep Gut 200 B, Resonant Spire 250 B).
+ * Returns true if the global hive-wide evolution for `kind` has been unlocked on this planet.
+ */
+export function isStructureTypeUpgraded(world: SimWorld, kind: HiveStructType): boolean {
+  return world.structUpgraded[kind] > 0;
+}
+
+/**
+ * Returns true if the global hive-wide evolution for `kind` is defined, not yet unlocked,
+ * and currently affordable with available biomass.
+ */
+export function canUpgradeStructureType(world: SimWorld, kind: HiveStructType): boolean {
+  const def = HIVE_STRUCTURES[kind];
+  if (!def || def.upgradeCost === undefined) return false;
+  if (world.structUpgraded[kind] !== 0) return false;
+  return world.biomass >= def.upgradeCost;
+}
+
+/**
+ * Purchases the global hive-wide evolution for `kind` (Dilated Pits 450 B, Deep Guts 500 B,
+ * Resonant Spires 600 B), immediately upgrading all existing and future structures of that type.
+ */
+export function upgradeStructureType(world: SimWorld, kind: HiveStructType): boolean {
+  if (!canUpgradeStructureType(world, kind)) return false;
+
+  const def = HIVE_STRUCTURES[kind];
+  const cost = def.upgradeCost;
+  if (cost === undefined) return false;
+
+  world.biomass -= cost;
+  world.recordSpend(cost);
+  world.structUpgraded[kind] = 1;
+
+  const hs = world.hiveStructs;
+  const hsList = hs.activeList;
+  const hsCount = hs.activeCount;
+  for (let i = 0; i < hsCount; i++) {
+    const sid = hsList[i];
+    if (hs.kind[sid] === kind) {
+      hs.upgraded[sid] = 1;
+      hs.pulseTimer[sid] = 0.8;
+    }
+  }
+
+  if (kind === HiveStructId.GutPool || kind === HiveStructId.ChoirSpire) {
+    world.bloomDirty = true;
+    recomputeStructureFields(world);
+    world.bloomDirty = false;
+  }
+
+  if (kind === HiveStructId.BirthingPit) {
+    world.pushFeed('alert', 'DILATED PITS EVOLVED — ALL BIRTHING PITS +50% BATCH');
+  } else if (kind === HiveStructId.GutPool) {
+    world.pushFeed('alert', 'DEEP GUTS EVOLVED — ALL GUT POOLS +100% ABSORPTION');
+  } else if (kind === HiveStructId.ChoirSpire) {
+    world.pushFeed('alert', 'RESONANT SPIRES EVOLVED — ALL CHOIR SPIRES HUSH r18 & BLOOM r10');
+  }
+
+  return true;
+}
+
+/**
+ * Backwards-compatible wrapper that triggers the global hive-wide evolution
+ * for the given alive structure's type.
  */
 export function upgradeStructure(world: SimWorld, structId: number): boolean {
   const hs = world.hiveStructs;
   if (structId < 0 || structId >= hs.capacity || hs.alive[structId] === 0) return false;
-  if (hs.upgraded[structId] > 0) return false;
-
-  const kind = hs.kind[structId] as HiveStructType;
-  const def = HIVE_STRUCTURES[kind];
-  if (!def || def.upgradeCost === undefined) return false;
-  if (world.biomass < def.upgradeCost) return false;
-
-  world.biomass -= def.upgradeCost;
-  world.recordSpend(def.upgradeCost);
-  hs.upgraded[structId] = 1;
-
-  world.bloomDirty = true;
-  recomputeStructureFields(world);
-  world.bloomDirty = false;
-
-  return true;
+  return upgradeStructureType(world, hs.kind[structId] as HiveStructType);
 }
 
 /**

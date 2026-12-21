@@ -203,13 +203,24 @@ const STRINGS_EN = {
   'hud.scorchCountdown': 'SCORCH {sec}s',
   'hud.muteTitle': 'Toggle Mute [M]',
   'hud.controlsTitle': 'Controls [?]',
+  'hud.codexTitle': 'Hive Codex / Field Guide [G]',
   'hud.settingsTitle': 'Settings',
   'hud.pauseTitle': 'Pause [P]',
 
-  // HUD — Build Palette
+  // HUD — Build Palette & Global Structure Upgrades
   'hud.growStructure': 'GROW',
   'hud.birthCantor': 'Birth Cantor',
   'hud.cantorShort': 'Cantor',
+  'hud.upgradeAll': '↑ ALL · {cost} B',
+  'hud.allUpgraded': 'ALL EVOLVED ✓',
+  'hud.evolveAll': 'EVOLVE ALL · {cost} B',
+  'hud.evolveAllPits': 'EVOLVE ALL PITS · {cost} B',
+  'hud.evolvedBadge.birthing_pit': '✓ DILATED',
+  'hud.evolvedBadge.gut_pool': '✓ DEEP',
+  'hud.evolvedBadge.choir_spire': '✓ RESONANT',
+  'hud.pitSwitchTip': 'Click any Birthing Pit on the map to switch its strain.',
+  'hud.globalUpgradeTip': 'Upgrades ALL existing & future structures of this type at once.',
+  'hud.openCodexGuide': 'Guide',
 
   // HUD — Muster Panel
   'hud.musterTitle': 'MUSTER TIDE',
@@ -253,6 +264,41 @@ const STRINGS_EN = {
   'controls.title': 'CONTROLS',
   'controls.subtitle': 'Quick Reference',
   'controls.closeHint': 'Press ? or Esc to close',
+
+  // Hive Codex / Field Guide Hub
+  'codex.title': 'HIVE CODEX',
+  'codex.subtitle': 'the susurrus remembers every tooth, root, and prey.',
+  'codex.btn': 'CODEX',
+  'codex.tab.strains': 'STRAINS',
+  'codex.tab.structures': 'STRUCTURES',
+  'codex.tab.defenders': 'COMPACT FOES',
+  'codex.unlocked': 'UNLOCKED',
+  'codex.locked': 'LOCKED',
+  'codex.unlockOn': 'Conquer {planet}',
+  'codex.howToSwitch': 'Click any Birthing Pit on the map to switch its strain anytime.',
+  'codex.howToUpgrade': 'Global Evolutions upgrade ALL existing & future structures of that type at once.',
+  'codex.defendersTip': 'Hover any Compact foe on the map for live stats. Counter their damage types in Death-Learning [A].',
+  'codex.counterLabel': 'HIVE COUNTER',
+  'codex.globalEvoLabel': 'GLOBAL EVOLUTION',
+  'codex.defUnitsSection': 'COMPACT UNITS & FAUNA',
+  'codex.defStructsSection': 'COMPACT FORTIFICATIONS',
+  'codex.closeHint': 'Press G or Esc to close',
+  'codex.stat.cost': 'Cost',
+  'codex.stat.batch': 'Batch',
+  'codex.stat.hp': 'HP',
+  'codex.stat.armor': 'Armor',
+  'codex.stat.hit': 'Hit',
+  'codex.stat.speed': 'Speed',
+  'codex.stat.will': 'Will',
+  'codex.stat.range': 'Range',
+  'codex.stat.reward': 'Reward',
+  'codex.stat.footprint': 'Size',
+  'codex.stat.flyer': 'Flyer',
+  'codex.stat.broodheart': 'Broodheart',
+  'codex.radius.bloom': 'Bloom r{r}',
+  'codex.radius.hush': 'Hush r{r}',
+  'codex.radius.gut': 'Gut r{r}',
+  'codex.radius.will': '+{will} Will',
 
   // Silence Overlay
   'silence.remembered': '{planet} is remembered.',
@@ -464,13 +510,24 @@ const STRINGS_ES: Record<I18nKey, string> = {
   'hud.scorchCountdown': 'CENIZA {sec}s',
   'hud.muteTitle': 'Silenciar audio [M]',
   'hud.controlsTitle': 'Controles [?]',
+  'hud.codexTitle': 'Códice / Guía del Enjambre [G]',
   'hud.settingsTitle': 'Ajustes',
   'hud.pauseTitle': 'Pausa [P]',
 
-  // HUD — Build Palette
+  // HUD — Build Palette & Global Structure Upgrades
   'hud.growStructure': 'CRECER',
   'hud.birthCantor': 'Engendrar Cantor',
   'hud.cantorShort': 'Cantor',
+  'hud.upgradeAll': '↑ TODOS · {cost} B',
+  'hud.allUpgraded': 'MEJORADOS ✓',
+  'hud.evolveAll': 'MEJORAR TODOS · {cost} B',
+  'hud.evolveAllPits': 'MEJORAR TODOS LOS FOSOS · {cost} B',
+  'hud.evolvedBadge.birthing_pit': '✓ DILATADOS',
+  'hud.evolvedBadge.gut_pool': '✓ PROFUNDAS',
+  'hud.evolvedBadge.choir_spire': '✓ RESONANTES',
+  'hud.pitSwitchTip': 'Haz clic en cualquier Foso en el mapa para cambiar su cepa.',
+  'hud.globalUpgradeTip': 'Mejora TODAS las estructuras actuales y futuras de este tipo a la vez.',
+  'hud.openCodexGuide': 'Guía',
 
   // HUD — Muster Panel
   'hud.musterTitle': 'MAREA REUNIDA',
@@ -514,6 +571,41 @@ const STRINGS_ES: Record<I18nKey, string> = {
   'controls.title': 'CONTROLES',
   'controls.subtitle': 'Referencia Rápida',
   'controls.closeHint': 'Pulsa ? o Esc para cerrar',
+
+  // Hive Codex / Field Guide Hub
+  'codex.title': 'CÓDICE DEL ENJAMBRE',
+  'codex.subtitle': 'el susurro recuerda cada diente, raíz y presa.',
+  'codex.btn': 'GUÍA',
+  'codex.tab.strains': 'CEPAS',
+  'codex.tab.structures': 'ESTRUCTURAS',
+  'codex.tab.defenders': 'ENEMIGOS',
+  'codex.unlocked': 'DESBLOQUEADA',
+  'codex.locked': 'BLOQUEADA',
+  'codex.unlockOn': 'Conquista {planet}',
+  'codex.howToSwitch': 'Haz clic en cualquier Foso en el mapa para cambiar su cepa cuando quieras.',
+  'codex.howToUpgrade': 'Las Evoluciones Globales mejoran TODAS las estructuras actuales y futuras de ese tipo a la vez.',
+  'codex.defendersTip': 'Pasa el cursor sobre cualquier enemigo en el mapa para ver estadísticas. Adáptate en Memoria Mortal [A].',
+  'codex.counterLabel': 'CONTRAATAQUE',
+  'codex.globalEvoLabel': 'EVOLUCIÓN GLOBAL',
+  'codex.defUnitsSection': 'UNIDADES DEL PACTO Y FAUNA',
+  'codex.defStructsSection': 'FORTIFICACIONES DEL PACTO',
+  'codex.closeHint': 'Pulsa G o Esc para cerrar',
+  'codex.stat.cost': 'Costo',
+  'codex.stat.batch': 'Tanda',
+  'codex.stat.hp': 'PV',
+  'codex.stat.armor': 'Arm.',
+  'codex.stat.hit': 'Daño',
+  'codex.stat.speed': 'Vel.',
+  'codex.stat.will': 'Vol.',
+  'codex.stat.range': 'Alcance',
+  'codex.stat.reward': 'Recomp.',
+  'codex.stat.footprint': 'Tam.',
+  'codex.stat.flyer': 'Volador',
+  'codex.stat.broodheart': 'Corazón',
+  'codex.radius.bloom': 'Brote r{r}',
+  'codex.radius.hush': 'Sordina r{r}',
+  'codex.radius.gut': 'Poza r{r}',
+  'codex.radius.will': '+{will} Vol.',
 
   // Silence Overlay
   'silence.remembered': '{planet} es recordado.',
@@ -803,22 +895,22 @@ const HIVE_STRUCT_TEXT: Record<Language, Record<HiveStructType, HiveStructTextEn
       name: 'Birthing Pit',
       shortName: 'Pit',
       desc: 'Spawns assigned strain on loop. Switch strain any time.',
-      upgradeName: 'Dilated Pit',
-      upgradeDesc: '+50% spawn batch size.',
+      upgradeName: 'Dilated Pits',
+      upgradeDesc: 'All Birthing Pits (existing & future) +50% batch size.',
     },
     [HiveStructId.GutPool]: {
       name: 'Gut Pool',
       shortName: 'Gut',
       desc: '+50% flora absorption within 7 tiles (up to 3 stacks).',
-      upgradeName: 'Deep Gut',
-      upgradeDesc: 'Raises absorption bonus to +100% within 7 tiles.',
+      upgradeName: 'Deep Guts',
+      upgradeDesc: 'All Gut Pools (existing & future) +100% absorption.',
     },
     [HiveStructId.ChoirSpire]: {
       name: 'Choir Spire',
       shortName: 'Spire',
       desc: 'Spreads Bloom (r8), jams Uplinks with Hush (r12), +1,000 Will.',
-      upgradeName: 'Resonant Spire',
-      upgradeDesc: 'Expands Hush to r18 and Bloom to r10.',
+      upgradeName: 'Resonant Spires',
+      upgradeDesc: 'All Choir Spires (existing & future) Hush r18 & Bloom r10.',
     },
     [HiveStructId.Breach]: {
       name: 'Breach',
@@ -840,22 +932,22 @@ const HIVE_STRUCT_TEXT: Record<Language, Record<HiveStructType, HiveStructTextEn
       name: 'Foso de Cría',
       shortName: 'Foso',
       desc: 'Engendra la cepa asignada en ciclo. Cambia de cepa cuando quieras.',
-      upgradeName: 'Foso Dilatado',
-      upgradeDesc: '+50% de crías por tanda.',
+      upgradeName: 'Fosos Dilatados',
+      upgradeDesc: 'Todos los Fosos (actuales y futuros) +50% por tanda.',
     },
     [HiveStructId.GutPool]: {
       name: 'Poza Ácida',
       shortName: 'Poza',
       desc: '+50% absorción de flora en radio 7 (hasta 3 acumulaciones).',
-      upgradeName: 'Poza Profunda',
-      upgradeDesc: 'Eleva la absorción a +100% en radio 7.',
+      upgradeName: 'Pozas Profundas',
+      upgradeDesc: 'Todas las Pozas (actuales y futuras) +100% absorción.',
     },
     [HiveStructId.ChoirSpire]: {
       name: 'Aguja Coral',
       shortName: 'Aguja',
       desc: 'Extiende Brote (r8), aplica Sordina a enlaces (r12) y suma +1,000 Voluntad.',
-      upgradeName: 'Aguja Resonante',
-      upgradeDesc: 'Amplía Sordina a r18 y Brote a r10.',
+      upgradeName: 'Agujas Resonantes',
+      upgradeDesc: 'Todas las Agujas (actuales y futuras) Sordina r18 y Brote r10.',
     },
     [HiveStructId.Breach]: {
       name: 'Brecha',
@@ -894,6 +986,7 @@ export function getHiveStructUpgradeDesc(id: HiveStructType, lang?: Language): s
 interface DefTextEntry {
   name: string;
   threat: string;
+  counter: string;
 }
 
 const DEF_UNIT_TEXT: Record<Language, Record<DefUnitType, DefTextEntry>> = {
@@ -901,28 +994,34 @@ const DEF_UNIT_TEXT: Record<Language, Record<DefUnitType, DefTextEntry>> = {
     [DefUnitId.Militia]: {
       name: 'Colonial Militia',
       threat: 'Kinetic infantry (squad of 6). Patrols and garrisons Strongholds.',
+      counter: 'Swarm with Skitterling Frenzy waves; evolve Chitin Lattice against heavy garrisons.',
     },
     [DefUnitId.TorchTrooper]: {
       name: 'Torch Trooper',
       threat: 'Thermal flamer (60° cone). Pushes out to burn back the Bloom.',
+      counter: 'Outrange with Retchers or tank cones with Bulwarks; evolve Ash-Hide to protect Bloom.',
     },
     [DefUnitId.Gracer]: {
       name: 'Gracer',
       threat: 'Docile native herbivore. Free +15 B biomass when consumed.',
+      counter: 'Harmless prey — route passing waves through herds for quick +15 B bursts.',
     },
   },
   es: {
     [DefUnitId.Militia]: {
       name: 'Milicia Colonial',
       threat: 'Infantería cinética (escuadra de 6). Patrulla y guarnece bastiones.',
+      counter: 'Arrásalos con oleadas de Escurridizos en Frenesí; evoluciona Malla Quitina.',
     },
     [DefUnitId.TorchTrooper]: {
       name: 'Soldado Antorcha',
       threat: 'Lanzallamas térmico (cono 60°). Avanza para quemar el Brote.',
+      counter: 'Ataca a distancia con Escupidores o frena con Baluartes; evoluciona Piel Ceniza.',
     },
     [DefUnitId.Gracer]: {
       name: 'Pacedor',
       threat: 'Herbívoro nativo dócil. Aporta +15 B gratis al devorarlo.',
+      counter: 'Presa inofensiva — desvía una oleada por las manadas para ganar +15 B rápidos.',
     },
   },
 };
@@ -932,92 +1031,114 @@ const DEF_STRUCT_TEXT: Record<Language, Record<DefStructType, DefTextEntry>> = {
     [DefStructId.Stronghold]: {
       name: 'Stronghold',
       threat: 'Command base (armor 8). Spawns garrison squads. Destroy all to win.',
+      counter: 'Corrode armor 8 with Retchers while Scythejaws chew HP (2.5×); escort with a Cantor.',
     },
     [DefStructId.Redoubt]: {
       name: 'Redoubt Turret',
       threat: 'Twin kinetic turret (armor 5). Shred armor with Retchers.',
+      counter: 'Lead with Bulwarks or Retchers to strip armor 5, then rush with Scythejaws.',
     },
     [DefStructId.Mortar]: {
       name: 'Mortar Battery',
       threat: 'Explosive splash artillery. Punishes dense blobs; hunt with Murmurs.',
+      counter: 'Dive from the air with Murmurs (3× hit) or evolve Scatter Reflex rank 2 to dodge.',
     },
     [DefStructId.Flak]: {
       name: 'Flak Tower',
       threat: 'Anti-air explosive cannon. Targets flyers only.',
+      counter: 'Ignores ground troops — crush it with Skitterlings or Scythejaws before sending Murmurs.',
     },
     [DefStructId.Glasslance]: {
       name: 'Glasslance',
       threat: 'Piercing crystal energy beam (320 px). Cuts through dense lines.',
+      counter: 'Tank beams with Bulwarks, slow fire with Cantor Dirge, and evolve Mirror Scales.',
     },
     [DefStructId.Rampart]: {
       name: 'Rampart',
       threat: 'Heavy wall (armor 10). Break with Scythejaws or tunnel under.',
+      counter: 'Fly over with Murmurs, burrow beneath with Delvers, or crack with Scythejaws + Retchers.',
     },
     [DefStructId.Gate]: {
       name: 'Rampart Gate',
       threat: 'Armored pass gate (armor 8). Breaks faster than solid Rampart.',
+      counter: 'Softer than Ramparts — focus Scythejaws + Retchers here to breach straight inside.',
     },
     [DefStructId.ShieldMast]: {
       name: 'Shield Mast',
       threat: 'Cuts damage to nearby enemy buildings by 75%. Destroy first.',
+      counter: 'Priority #1: right-click target here or dive with Murmurs to drop the −75% dome.',
     },
     [DefStructId.Uplink]: {
       name: 'Uplink Array',
       threat: 'Raises Alarm & calls dropships. Jam it with a Choir Spire or Cantor.',
+      counter: 'Grow a Choir Spire nearby (or march a Cantor) to Hush its carrier and freeze Alarm.',
     },
     [DefStructId.ScorchSilo]: {
       name: 'Scorch Silo',
       threat: 'Arms at 75% Alarm. At 100% fires a thermal blast that ashes Bloom.',
+      counter: 'Snipe early with Murmurs or Delvers — or keep all Uplinks Hushed so it never launches.',
     },
     [DefStructId.LandingPad]: {
       name: 'Landing Pad',
       threat: 'At 50%+ Alarm (with active Uplink), lands reinforcement squads.',
+      counter: 'Hush Uplinks to halt dropships, or smash the pad early to cut off reinforcements.',
     },
   },
   es: {
     [DefStructId.Stronghold]: {
       name: 'Bastión',
       threat: 'Base de mando (armadura 8). Genera guarnición. Destruye todos para vencer.',
+      counter: 'Funde su armadura 8 con Escupidores mientras Guadañeros arrasan (2.5×); lleva un Cantor.',
     },
     [DefStructId.Redoubt]: {
       name: 'Torreta Reducto',
       threat: 'Torreta cinética doble (armadura 5). Funde su blindaje con Escupidores.',
+      counter: 'Abre paso con Baluartes o Escupidores para bajar armadura 5 y remata con Guadañeros.',
     },
     [DefStructId.Mortar]: {
       name: 'Mortero',
       threat: 'Artillería explosiva de área. Castiga masas; cázalo con Murmullos.',
+      counter: 'Ataca en picado con Murmullos (3× daño) o evoluciona Reflejo Disperso rango 2.',
     },
     [DefStructId.Flak]: {
       name: 'Torre Antiaérea',
       threat: 'Cañón explosivo antiaéreo. Solo dispara a voladores.',
+      counter: 'Ignora tropas terrestres — destrúyela con Escurridizos o Guadañeros antes de mandar Murmullos.',
     },
     [DefStructId.Glasslance]: {
       name: 'Lanza de Cristal',
       threat: 'Haz energético perforante (320 px). Corta filas densas.',
+      counter: 'Resiste el haz con Baluartes, frénala con la Endecha del Cantor y evoluciona Escamas Espejo.',
     },
     [DefStructId.Rampart]: {
       name: 'Muralla',
       threat: 'Muro pesado (armadura 10). Rómpelo con Guadañeros o excava debajo.',
+      counter: 'Vuela encima con Murmullos, excava bajo ella con Excavadores o usa Guadañeros + Escupidores.',
     },
     [DefStructId.Gate]: {
       name: 'Portón Blindado',
       threat: 'Paso blindado (armadura 8). Cede más rápido que la muralla.',
+      counter: 'Más frágil que la muralla — concentra Guadañeros y Escupidores aquí para abrir brecha.',
     },
     [DefStructId.ShieldMast]: {
       name: 'Mástil Escudo',
       threat: 'Reduce un 75% el daño a edificios cercanos. Destrúyelo primero.',
+      counter: 'Prioridad #1: apunta clic derecho aquí o lanza Murmullos para apagar el domo de −75%.',
     },
     [DefStructId.Uplink]: {
       name: 'Antena Enlace',
       threat: 'Sube la Alarma y pide refuerzos. Aplica Sordina con Aguja Coral o Cantor.',
+      counter: 'Alza una Aguja Coral cerca (o lleva un Cantor) para aplicar Sordina y congelar la Alarma.',
     },
     [DefStructId.ScorchSilo]: {
       name: 'Silo Ceniza',
       threat: 'Se arma al 75% de Alarma. Al 100% calcina el Brote y la flora.',
+      counter: 'Destrúyelo con Murmullos o Excavadores, o mantén todas las Antenas bajo Sordina.',
     },
     [DefStructId.LandingPad]: {
       name: 'Plataforma Aérea',
       threat: 'Al 50%+ de Alarma (con enlace activo), despliega refuerzos.',
+      counter: 'Silencia las Antenas para frenar las naves o destruye la plataforma para cortar refuerzos.',
     },
   },
 };
@@ -1030,12 +1151,20 @@ export function getDefUnitThreat(id: DefUnitType, lang?: Language): string {
   return DEF_UNIT_TEXT[resolveLang(lang)][id].threat;
 }
 
+export function getDefUnitCounter(id: DefUnitType, lang?: Language): string {
+  return DEF_UNIT_TEXT[resolveLang(lang)][id].counter;
+}
+
 export function getDefStructName(id: DefStructType, lang?: Language): string {
   return DEF_STRUCT_TEXT[resolveLang(lang)][id].name;
 }
 
 export function getDefStructThreat(id: DefStructType, lang?: Language): string {
   return DEF_STRUCT_TEXT[resolveLang(lang)][id].threat;
+}
+
+export function getDefStructCounter(id: DefStructType, lang?: Language): string {
+  return DEF_STRUCT_TEXT[resolveLang(lang)][id].counter;
 }
 
 // ============================================================================
@@ -1627,6 +1756,7 @@ const CONTROLS_LIST: Record<Language, readonly ControlBindingItem[]> = {
     { key: 'Shift + R-Click', label: 'Move muster point' },
     { key: 'Space / R / C', label: 'Release / Auto / Recall' },
     { key: 'A', label: 'Toggle Death-Learning' },
+    { key: 'G', label: 'Hive Codex / Guide' },
     { key: '+ / − / P', label: 'Sim speed / Pause' },
     { key: 'M / H / ?', label: 'Mute / Hints / Controls' },
   ],
@@ -1640,6 +1770,7 @@ const CONTROLS_LIST: Record<Language, readonly ControlBindingItem[]> = {
     { key: 'Shift + Clic Der.', label: 'Mover reunión' },
     { key: 'Espacio / R / C', label: 'Soltar / Auto / Retirar' },
     { key: 'A', label: 'Ver Memoria Mortal' },
+    { key: 'G', label: 'Códice / Guía del Enjambre' },
     { key: '+ / − / P', label: 'Velocidad / Pausa' },
     { key: 'M / H / ?', label: 'Silenciar / Consejos / Ayuda' },
   ],
@@ -1788,6 +1919,12 @@ const FEED_EXACT_ES: Record<string, string> = {
     'BASTIÓN DEVORADO',
   'ALL STRONGHOLDS CONSUMED — THE SILENCE BEGINS':
     'TODOS LOS BASTIONES DEVORADOS — COMIENZA EL SILENCIO',
+  'DILATED PITS EVOLVED — ALL BIRTHING PITS +50% BATCH':
+    'FOSOS DILATADOS — TODOS LOS FOSOS DE CRÍA +50% POR TANDA',
+  'DEEP GUTS EVOLVED — ALL GUT POOLS +100% ABSORPTION':
+    'POZAS PROFUNDAS — TODAS LAS POZAS ÁCIDAS +100% ABSORCIÓN',
+  'RESONANT SPIRES EVOLVED — ALL CHOIR SPIRES HUSH r18 & BLOOM r10':
+    'AGUJAS RESONANTES — TODAS LAS AGUJAS SORDINA r18 Y BROTE r10',
 
   // Onboarding hints pushed to feed
   'we need mouths to spill forth. press 1 and root a birthing pit on the bloom.':

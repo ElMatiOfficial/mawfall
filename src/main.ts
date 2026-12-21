@@ -13,6 +13,7 @@ import {
 } from './sim/simulation';
 import type { PlanetId } from './sim/types';
 import { SimWorld } from './sim/world';
+import { CodexUI, type CodexTab } from './ui/codex';
 import { EventFeedUI } from './ui/feed';
 import { HudUI } from './ui/hud';
 import { InputController } from './ui/input';
@@ -30,7 +31,10 @@ audio.applySettings(session.save.settings);
 renderer.reduceMotion = session.save.settings.reduceMotion;
 
 const feed = new EventFeedUI(uiRoot);
-const hud = new HudUI(uiRoot, session, audio, feed);
+let codexRef: CodexUI | null = null;
+const hud = new HudUI(uiRoot, session, audio, feed, (tab?: CodexTab) => {
+  codexRef?.open(tab);
+});
 const autoplayer = new Autoplayer(session.activePlanetId);
 
 let inStressMode = false;
@@ -38,6 +42,7 @@ let silenceHandled = false;
 let outcomeHandled = false;
 let landingCleared = false;
 let simFrozenForCapture = false;
+let needsFrozenFrame = false;
 
 function focusOnLandingZone(planetId: PlanetId, zoneIdx: number, instant = false): void {
   const planet = getPlanet(planetId);
@@ -117,12 +122,36 @@ const screens = new ScreensUI(uiRoot, session, audio, renderer.camera, {
     renderer.reduceMotion = settings.reduceMotion;
     audio.applySettings(settings);
   },
+  onOpenCodex(tab?: CodexTab) {
+    codex.open(tab);
+  },
 });
 
-const input = new InputController(canvas, renderer.camera, world, session, hud, screens, audio);
+const codex = new CodexUI(uiRoot, session, world, audio, (open) => {
+  if (open) {
+    hud.setControlsOpen(false);
+  }
+});
+codexRef = codex;
+
+const input = new InputController(
+  canvas,
+  renderer.camera,
+  world,
+  session,
+  hud,
+  screens,
+  audio,
+  codex
+);
 
 function syncScreenVisibility(): void {
   screens.sync();
+  if (codex.isOpen() && session.screen !== 'play' && session.screen !== 'galaxy') {
+    codex.close();
+  } else {
+    codex.sync();
+  }
   const showWorldHud = session.screen === 'play' || inStressMode;
   const showFeed = session.screen === 'play' || session.screen === 'silence';
   hud.setVisible(showWorldHud);
@@ -212,6 +241,7 @@ interface MawfallDebugHandle {
   session: GameSession;
   renderer: GameRenderer;
   hud: HudUI;
+  codex: CodexUI;
   autoplayer: Autoplayer;
   advanceSimSeconds: (seconds: number) => void;
   startAutoplayPlanet: (planetId: PlanetId, seed?: number) => void;
@@ -224,6 +254,7 @@ interface MawfallDebugHandle {
   session,
   renderer,
   hud,
+  codex,
   autoplayer,
   advanceSimSeconds(seconds: number) {
     const ticks = Math.max(1, Math.round(seconds / DT));
@@ -247,6 +278,7 @@ interface MawfallDebugHandle {
   },
   setSimFreeze(frozen: boolean) {
     simFrozenForCapture = frozen;
+    if (frozen) needsFrozenFrame = true;
   },
 };
 
@@ -261,10 +293,17 @@ function frame(now: number): void {
     fps = fps * 0.9 + (1 / dt) * 0.1;
   }
 
+  if (simFrozenForCapture && !needsFrozenFrame) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  needsFrozenFrame = false;
+
   input.update(dt);
 
   const shouldSimulate =
     !simFrozenForCapture &&
+    !codex.isOpen() &&
     (inStressMode ||
       ((session.screen === 'play' || session.screen === 'silence') &&
         !session.paused &&
@@ -295,7 +334,7 @@ function frame(now: number): void {
     session.screen === 'play' ||
     session.screen === 'silence';
 
-  canvas.style.visibility = shouldRenderWorld ? 'visible' : 'hidden';
+  canvas.style.display = shouldRenderWorld ? 'block' : 'none';
 
   if (shouldRenderWorld) {
     const alpha = shouldSimulate ? accumulator / DT : 1;
@@ -317,6 +356,9 @@ function frame(now: number): void {
   }
   if (session.screen === 'play' || session.screen === 'silence') {
     feed.update(world, session.save.settings.hintsEnabled);
+  }
+  if (codex.isOpen()) {
+    codex.sync();
   }
 
   requestAnimationFrame(frame);

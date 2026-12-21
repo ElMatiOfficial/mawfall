@@ -28,6 +28,7 @@ import type { GameSession, ScreenState } from '../game/stateMachine';
 import type { Camera } from '../render/camera';
 import { WORLD_H, WORLD_W } from '../sim/constants';
 import type { PlanetId, TallyReport } from '../sim/types';
+import type { CodexTab } from './codex';
 import {
   createMawfallWordmarkSvg,
   createTitleKeyArtSvg,
@@ -46,6 +47,7 @@ export interface ScreensCallbacks {
   onRestartPlanet?: () => void;
   onAbandonToGalaxy?: () => void;
   onSettingsChanged?: (settings: GameSettings) => void;
+  onOpenCodex?: (tab?: CodexTab) => void;
 }
 
 const PLANET_CHART_POS: Record<PlanetId, { x: number; y: number; color: string }> = {
@@ -542,6 +544,9 @@ export class ScreensUI {
           <button type="button" class="btn btn-sm ${tutDone ? 'btn-ghost' : 'btn-acid'}" data-testid="btn-galaxy-tutorial" id="gal-tutorial">
             ${escapeHtml(t('title.tutorialShort'))}${tutDone ? ' <span class="hotkey-pill">✓</span>' : ''}
           </button>
+          <button type="button" class="btn btn-sm btn-codex" data-testid="btn-galaxy-codex" id="gal-codex" title="${escapeHtml(t('hud.codexTitle'))}">
+            ${escapeHtml(t('codex.btn'))} <span class="hotkey-pill">G</span>
+          </button>
           <button type="button" class="btn btn-primary" data-testid="btn-archive" id="gal-archive">
             ${escapeHtml(t('galaxy.archiveBtn'))} <span class="hotkey-pill">${save.essence} ${escapeHtml(t('common.essenceUnit'))}</span>
           </button>
@@ -615,6 +620,9 @@ export class ScreensUI {
     container.querySelector('#gal-tutorial')?.addEventListener('click', () => {
       this.clickSound(1.08);
       this.launchPlanet('tutorial');
+    });
+    container.querySelector('#gal-codex')?.addEventListener('click', () => {
+      this.callbacks.onOpenCodex?.();
     });
     container.querySelector('#gal-archive')?.addEventListener('click', () => {
       this.clickSound(1.02);

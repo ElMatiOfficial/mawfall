@@ -56,6 +56,7 @@ import {
 } from '../../src/sim/economy';
 import {
   canEvolveAdaptation,
+  canUpgradeStructureType,
   computeTallyReport,
   cycleAutoRelease,
   debugAddBiomass,
@@ -68,6 +69,7 @@ import {
   getAdaptationCost,
   getAdaptationThreshold,
   getMusterCounts,
+  isStructureTypeUpgraded,
   loadPlanet,
   recallAllWaves,
   releaseWave,
@@ -77,6 +79,7 @@ import {
   stepGameplayTick,
   TUTORIAL_STEP_COUNT,
   TUTORIAL_STEPS,
+  upgradeStructureType,
 } from '../../src/sim/simulation';
 import { TUTORIAL_EVOLVE_COST, TUTORIAL_INSIGHT_THRESHOLD } from '../../src/sim/tutorial';
 import { createDefaultBonuses, SimWorld } from '../../src/sim/world';
@@ -396,17 +399,126 @@ describe('Economy: Gut Pool stacking, silicon flora, Will cap, placement & upgra
     expect(w.gutStacks[testIdx]).toBe(3);
     expect(w.gutBonusMult[testIdx]).toBeCloseTo(2.5, 5);
 
-    // Upgrade g4 to Deep Gut (+100%) -> top 3 are now 1 Deep (+1.0) + 2 Regular (+0.5 each) = 3.0!
+    // Global Deep Guts upgrade via upgradeStructure(w, g4) upgrades ALL Gut Pools (+100% each)!
+    // Top 3 stacks are now 3 × +100% = +300% -> 4.0× multiplier!
     expect(upgradeStructure(w, g4)).toBe(true);
+    expect(isStructureTypeUpgraded(w, HiveStructId.GutPool)).toBe(true);
+    expect(w.hiveStructs.upgraded[g1]).toBe(1);
+    expect(w.hiveStructs.upgraded[g2]).toBe(1);
+    expect(w.hiveStructs.upgraded[g3]).toBe(1);
+    expect(w.hiveStructs.upgraded[g4]).toBe(1);
     expect(w.gutStacks[testIdx]).toBe(3);
-    expect(w.gutBonusMult[testIdx]).toBeCloseTo(3.0, 5);
+    expect(w.gutBonusMult[testIdx]).toBeCloseTo(4.0, 5);
 
-    // Verify actual absorbed biomass per second on that tile matches 0.02 * 3.0 = 0.06 B/s
+    // Verify actual absorbed biomass per second on that tile matches baseAbsorptionPerSec * 4.0
     const floraBefore = w.flora[testIdx];
     for (let t = 0; t < TICK_RATE; t++) {
       stepEconomy(w);
     }
-    expect(floraBefore - w.flora[testIdx]).toBeCloseTo(ECONOMY_CONFIG.baseAbsorptionPerSec * 3.0, 4);
+    expect(floraBefore - w.flora[testIdx]).toBeCloseTo(ECONOMY_CONFIG.baseAbsorptionPerSec * 4.0, 4);
+  });
+
+  it('applies global hive-wide evolutions to all existing AND future Birthing Pits, Choir Spires, and Gut Pools', () => {
+    const w = createCleanPlayWorld();
+    paintBloomDisc(w, 22, 82, 16);
+    paintBloomDisc(w, 60, 82, 6);
+    w.biomass = 100;
+
+    // Non-upgradeable types cannot be upgraded
+    expect(canUpgradeStructureType(w, HiveStructId.Broodheart)).toBe(false);
+    expect(upgradeStructureType(w, HiveStructId.Broodheart)).toBe(false);
+    expect(canUpgradeStructureType(w, HiveStructId.Breach)).toBe(false);
+    expect(upgradeStructureType(w, HiveStructId.Breach)).toBe(false);
+
+    // Insufficient biomass blocks global upgrade
+    expect(canUpgradeStructureType(w, HiveStructId.BirthingPit)).toBe(false);
+    expect(upgradeStructureType(w, HiveStructId.BirthingPit)).toBe(false);
+
+    w.biomass = 4000;
+
+    // --- 1. Dilated Pits (450 B): upgrades all existing Pits AND future Pits spawn 1.5x batches ---
+    const pit1 = placeStructure(w, HiveStructId.BirthingPit, 14, 78, StrainId.Scythejaw);
+    const pit2 = placeStructure(w, HiveStructId.BirthingPit, 14, 82, StrainId.Scythejaw);
+    expect(pit1).toBeGreaterThanOrEqual(0);
+    expect(pit2).toBeGreaterThanOrEqual(0);
+    expect(w.hiveStructs.upgraded[pit1]).toBe(0);
+    expect(w.hiveStructs.upgraded[pit2]).toBe(0);
+
+    expect(canUpgradeStructureType(w, HiveStructId.BirthingPit)).toBe(true);
+    const bioBeforePits = w.biomass;
+    expect(upgradeStructureType(w, HiveStructId.BirthingPit)).toBe(true);
+    expect(w.biomass).toBe(bioBeforePits - 450);
+    expect(isStructureTypeUpgraded(w, HiveStructId.BirthingPit)).toBe(true);
+    expect(canUpgradeStructureType(w, HiveStructId.BirthingPit)).toBe(false);
+    expect(upgradeStructureType(w, HiveStructId.BirthingPit)).toBe(false); // once per planet
+    expect(w.hiveStructs.upgraded[pit1]).toBe(1);
+    expect(w.hiveStructs.upgraded[pit2]).toBe(1);
+    expect(w.hiveStructs.pulseTimer[pit1]).toBeCloseTo(0.8, 4);
+    expect(w.hiveStructs.pulseTimer[pit2]).toBeCloseTo(0.8, 4);
+    expect(w.feed.some((m) => m.category === 'alert' && m.text.includes('DILATED PITS EVOLVED'))).toBe(
+      true,
+    );
+
+    // Remove existing pits so we isolate the newly placed post-upgrade Pit's exact batch spawn count
+    w.hiveStructs.kill(pit1);
+    w.hiveStructs.kill(pit2);
+
+    const futurePit = placeStructure(w, HiveStructId.BirthingPit, 14, 86, StrainId.Scythejaw);
+    expect(futurePit).toBeGreaterThanOrEqual(0);
+    expect(w.hiveStructs.upgraded[futurePit]).toBe(1);
+
+    const unitsBefore = w.hive.activeCount;
+    for (let t = 0; t < Math.ceil(4.1 * TICK_RATE); t++) {
+      stepEconomy(w);
+    }
+    // Scythejaw base batch 4 × 1.5 = 6 units from the post-upgrade Birthing Pit!
+    expect(w.hive.activeCount - unitsBefore).toBe(6);
+
+    // --- 2. Resonant Spires (600 B): upgrades all existing Spires AND future Spires get Hush r18 & Bloom r10 ---
+    const spire1 = placeStructure(w, HiveStructId.ChoirSpire, 26, 76);
+    const spire2 = placeStructure(w, HiveStructId.ChoirSpire, 26, 88);
+    expect(spire1).toBeGreaterThanOrEqual(0);
+    expect(spire2).toBeGreaterThanOrEqual(0);
+    expect(w.hiveStructs.upgraded[spire1]).toBe(0);
+    expect(w.hiveStructs.upgraded[spire2]).toBe(0);
+    // Before Resonant Spires, r12 Hush does NOT reach 16 tiles away
+    expect(w.hushMask[tileIdx(26 + 16, 76)]).toBe(0);
+    expect(w.hushMask[tileIdx(26 + 16, 88)]).toBe(0);
+
+    const bioBeforeSpires = w.biomass;
+    expect(upgradeStructureType(w, HiveStructId.ChoirSpire)).toBe(true);
+    expect(w.biomass).toBe(bioBeforeSpires - 600);
+    expect(isStructureTypeUpgraded(w, HiveStructId.ChoirSpire)).toBe(true);
+    expect(w.hiveStructs.upgraded[spire1]).toBe(1);
+    expect(w.hiveStructs.upgraded[spire2]).toBe(1);
+    expect(w.hiveStructs.pulseTimer[spire1]).toBeCloseTo(0.8, 4);
+    expect(w.hiveStructs.pulseTimer[spire2]).toBeCloseTo(0.8, 4);
+    expect(w.hushMask[tileIdx(26 + 16, 76)]).toBe(1);
+    expect(w.hushMask[tileIdx(26 + 16, 88)]).toBe(1);
+    expect(
+      w.feed.some((m) => m.category === 'alert' && m.text.includes('RESONANT SPIRES EVOLVED')),
+    ).toBe(true);
+
+    // Choir Spire placed AFTER Resonant Spires automatically inherits upgraded === 1, Hush r18, Bloom r10
+    const futureSpire = placeStructure(w, HiveStructId.ChoirSpire, 60, 82);
+    expect(futureSpire).toBeGreaterThanOrEqual(0);
+    expect(w.hiveStructs.upgraded[futureSpire]).toBe(1);
+    expect(w.hushMask[tileIdx(60 + 17, 82)]).toBe(1);
+    expect(w.bloomSourceDist[tileIdx(60 + 10, 82)]).toBeLessThan(255);
+
+    // --- 3. Deep Guts (500 B): future Gut Pool automatically inherits upgraded === 1 (+100% absorption) ---
+    const bioBeforeGuts = w.biomass;
+    expect(upgradeStructureType(w, HiveStructId.GutPool)).toBe(true);
+    expect(w.biomass).toBe(bioBeforeGuts - 500);
+    expect(isStructureTypeUpgraded(w, HiveStructId.GutPool)).toBe(true);
+    expect(w.feed.some((m) => m.category === 'alert' && m.text.includes('DEEP GUTS EVOLVED'))).toBe(
+      true,
+    );
+
+    const futureGut = placeStructure(w, HiveStructId.GutPool, 58, 80);
+    expect(futureGut).toBeGreaterThanOrEqual(0);
+    expect(w.hiveStructs.upgraded[futureGut]).toBe(1);
+    expect(w.gutBonusMult[tileIdx(59, 81)]).toBeCloseTo(2.0, 5);
   });
 
   it('penalizes Vitrine Chime-Coral to 25% without Glass Gut and restores 100% with Glass Gut', () => {

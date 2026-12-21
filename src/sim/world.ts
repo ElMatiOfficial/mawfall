@@ -193,6 +193,7 @@ export class SimWorld {
   readonly insight = new Float32Array(DAMAGE_TYPE_COUNT);
   readonly adaptationRank = new Uint8Array(DAMAGE_TYPE_COUNT);
   readonly insightNotifiedRank = new Uint8Array(DAMAGE_TYPE_COUNT);
+  readonly structUpgraded = new Uint8Array(5);
   coldUnitSecAccum = 0;
   totalAdaptationsEvolved = 0;
 
@@ -346,6 +347,7 @@ export class SimWorld {
     this.insight.fill(0);
     this.adaptationRank.fill(0);
     this.insightNotifiedRank.fill(0);
+    this.structUpgraded.fill(0);
     this.coldUnitSecAccum = 0;
     this.totalAdaptationsEvolved = 0;
 

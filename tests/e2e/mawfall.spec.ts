@@ -431,6 +431,43 @@ test.describe('MAWFALL v0.1 End-to-End Campaign & Visual Verification', () => {
     await page.evaluate(() => (window as DebugWindow).__MAWFALL__!.advanceSimSeconds(1));
     await expect(page.getByTestId('tutorial-banner')).toContainText('7/7');
 
+    // Verify Global Upgrade from Left Build Palette (Dilated Pits 450 B) & Hive Codex Hub (EN + ES)
+    await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      m.world.biomass = Math.max(m.world.biomass, 1200);
+    });
+    await waitFrames(page, 2);
+    await expect(page.getByTestId('upgrade-all-birthing_pit')).toBeVisible();
+    await page.getByTestId('upgrade-all-birthing_pit').click();
+    await waitFrames(page, 2);
+
+    // Open Hive Codex via 'G' hotkey -> Strains tab -> Structures tab (showing live global evolve!) -> Defenders tab in ES
+    await page.keyboard.press('KeyG');
+    await expect(page.getByTestId('codex-modal')).toBeVisible();
+    await snap(page, '18-codex-strains.png');
+
+    await page.getByTestId('codex-tab-structures').click();
+    await snap(page, '19-codex-structures.png');
+
+    // Click live global Deep Guts evolution directly from Codex Structures tab!
+    const codexGutEvolve = page.getByTestId('codex-evolve-gut_pool');
+    await expect(codexGutEvolve).toBeVisible();
+    await codexGutEvolve.click();
+    await waitFrames(page, 2);
+
+    // Switch to Spanish while Codex is open and verify Defenders tab with counters
+    await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      (m.session as unknown as { setLanguage: (l: 'en' | 'es') => void }).setLanguage('es');
+    });
+    await page.getByTestId('codex-tab-defenders').click();
+    await snap(page, '20-codex-defenders-es.png');
+
+    // Close Codex with Escape (should NOT trigger Pause modal)
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('codex-modal')).toBeHidden();
+    await expect(page.getByTestId('pause-modal')).toBeHidden();
+
     expect(errors, `Unexpected browser errors:\n${errors.join('\n')}`).toEqual([]);
   });
 });

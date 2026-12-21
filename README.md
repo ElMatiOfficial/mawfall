@@ -12,11 +12,13 @@ You are not a general. You are an appetite with a plan.
 - **Sheer Numbers**: Structure-of-Arrays (SoA) deterministic 30 Hz simulation handling **10,000–25,000+ organisms** simultaneously (`2.12 ms/tick` @ 10k units, `4.72 ms/tick` @ 25k units), paired with a custom WebGL2 instanced renderer and `<0.5×` zoom liquid-tide glow LOD.
 - **Living Hive Factory**: Spread the organic **Bloom** shader (pulsing veins on a 1.2 s heartbeat) from the Broodheart and leapfrogging Choir Spires; accelerate flora digestion with **Gut Pools**, jam planetary Uplinks with **the Hush**, and scale **Birthing Pits** across **6 strains + the Cantor hero**.
 - **Death-Learning**: The Susurrus remembers how its broods die—accumulating Insight across Kinetic, Thermal, Explosive, Energy, and Cold damage to evolve **Chitin Lattice**, **Ash-Hide**, **Scatter Reflex** (swarms ripple around telegraphed mortar shells), **Mirror Scales**, and **Rime Blood**.
-- **Three Playable Worlds**:
+- **Three Playable Worlds + Interactive Tutorial**:
+  - **Cinder-Zero (Tutorial)** — Guided 7-step training outpost teaching Bloom growth, economy, waves, Hush jamming, and Death-Learning.
   - **Oriel** — Golden agri-world of barley fields, orchards, river deltas, Colonial Militia, Redoubts, Mortars, and a Scorch Silo.
   - **Rimeholt** — Frozen mining world split by a 3-pass fortified Spine Wall Rampart, Torch Troopers burning the Bloom, Flak Towers, and sub-zero off-Bloom cold rules.
   - **Vitrine** — Pale-gold glass desert where singing chime-coral answers the hive, defended by piercing 16-angle **Glasslances** and **Shield Masts**.
-- **100% Original In-Repo Art & Procedural Audio**: 78 animated frames across 33 parametric TypeScript SVG sprites rasterized at 2× via `@resvg/resvg-js`, animated SVG Hollowmoon key art, self-hosted SIL OFL fonts, and a pure Web Audio API **6–24 voice vowel-formant Hive Choir** scaling with `log10(swarm)` plus voice-capped procedural SFX.
+- **Global Structure Evolutions & Visual Hive Codex (`G`)**: Upgrade all existing & future Birthing Pits (`450 B`), Gut Pools (`500 B`), or Choir Spires (`600 B`) at once from the Build Palette or **Hive Codex**; click individual Birthing Pits only to switch their spawned strain. Full **English & Spanish (`EN | ES`)** localization included.
+- **100% Original In-Repo Art & Pure Procedural SFX**: 78 animated frames across 33 parametric TypeScript SVG sprites rasterized at 2× via `@resvg/resvg-js`, animated SVG Hollowmoon key art, self-hosted SIL OFL fonts, and unpitched procedural Web Audio SFX & swarm ambience (zero synthesized music; human soundtrack cue sheet in [docs/AUDIO_MUSIC_BRIEF.md](docs/AUDIO_MUSIC_BRIEF.md)).
 
 ## Screenshots
 
@@ -45,7 +47,7 @@ Open `http://localhost:5173` in a modern desktop browser (Chrome, Firefox, or Sa
 - `npm run dev` — Start Vite dev server
 - `npm run build` — Type-check & produce static bundle in `dist/` (configured for `/mawfall/` Pages base)
 - `npm run preview` — Preview production build
-- `npm test` — Run 36 Vitest simulation unit & determinism tests
+- `npm test` — Run 39 Vitest simulation unit & determinism tests
 - `npm run test:e2e` — Run full Playwright campaign E2E + screenshot verification
 - `npm run bench` — Run headless Node 10,000-unit & 25,000-unit simulation benchmark
 - `npm run art` — Regenerate parametric SVG atlas (`public/atlas.png`) and QA sheets (`docs/art/`)
@@ -72,6 +74,8 @@ Open `http://localhost:5173` in a modern desktop browser (Chrome, Firefox, or Sa
 | Cycle auto-release threshold | `R` (`Off / 50 / 250 / 1k / 5k`) |
 | Build hotkeys | `1` Birthing Pit · `2` Gut Pool · `3` Choir Spire · `4` Birth Cantor |
 | Toggle Adaptations panel | `A` |
+| Open Hive Codex / Field Guide | `G` |
+| Quick Controls Reference | `?` |
 | Game speed | `+` / `-` (`1×`, `2×`, `3×`) |
 | Pause / Cancel build | `P` or `Esc` |
 | Mute audio | `M` |

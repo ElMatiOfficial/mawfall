@@ -1327,63 +1327,83 @@ export class SfxSynth {
   }
 
   /**
-   * Eerie harmonic dual-tone bioluminescent chord for Adaptation evolution / Gene unlocks.
+   * Unpitched organic bio-mutation SFX for Adaptation evolution / Gene absorption.
+   * Zero musical chords so it never clashes with human-composed music.
    */
   playEvolveChime(): void {
-    const dur = 1.75;
+    const dur = 0.85;
     if (!this.claimVoice(SfxCategory.Evolve, dur, false)) return;
 
     const now = this.ctx.currentTime;
-    // Dual-layer eerie D minor add9 / Lydian shimmer (D4, A4, F4->F#4 drift, E5)
-    const tones: readonly [number, number, number, number][] = [
-      [293.665, 294.8, 0.0, 0.11], // D4 root
-      [440.0, 441.2, 0.04, 0.09], // A4 fifth
-      [349.228, 351.0, 0.1, 0.075], // F4 eerie minor third
-      [659.255, 661.5, 0.14, 0.065], // E5 bioluminescent ninth shimmer
-      [880.0, 877.0, 0.18, 0.045], // A5 crystalline overtone
-    ];
-
     try {
-      const bus = this.ctx.createGain();
-      bus.gain.setValueAtTime(1.0, now);
-      bus.connect(this.output);
+      // 1. Wet biological pressure swell (swept resonant bandpass noise)
+      const noise = this.createNoiseSource(this.pinkBuffer);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.setValueAtTime(4.2, now);
+      bp.frequency.setValueAtTime(320, now);
+      bp.frequency.exponentialRampToValueAtTime(2400, now + 0.28);
+      bp.frequency.exponentialRampToValueAtTime(980, now + 0.78);
 
-      const cleanup: AudioNode[] = [bus];
-      let lastOsc: OscillatorNode | null = null;
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(MIN_GAIN, now);
+      nGain.gain.linearRampToValueAtTime(0.16, now + 0.08);
+      nGain.gain.exponentialRampToValueAtTime(MIN_GAIN, now + 0.82);
 
-      for (let i = 0; i < tones.length; i++) {
-        const [f0, f1, delay, amp] = tones[i];
-        const t0 = now + delay;
-        const osc = this.ctx.createOscillator();
-        osc.type = i < 2 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(f0, t0);
-        osc.frequency.exponentialRampToValueAtTime(f1, t0 + 1.35);
+      // 2. Crisp chitin-lock snap transient + low visceral pulse
+      const snap = this.createNoiseSource(this.whiteBuffer);
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(2800, now);
 
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(MIN_GAIN, t0);
-        g.gain.linearRampToValueAtTime(amp, t0 + 0.14);
-        g.gain.exponentialRampToValueAtTime(amp * 0.45, t0 + 0.65);
-        g.gain.exponentialRampToValueAtTime(MIN_GAIN, t0 + 1.5);
+      const sGain = this.ctx.createGain();
+      sGain.gain.setValueAtTime(MIN_GAIN, now);
+      sGain.gain.linearRampToValueAtTime(0.11, now + 0.006);
+      sGain.gain.exponentialRampToValueAtTime(MIN_GAIN, now + 0.08);
 
-        osc.connect(g);
-        g.connect(bus);
-        osc.start(t0);
-        osc.stop(t0 + 1.54);
-        cleanup.push(osc, g);
-        lastOsc = osc;
-      }
+      const pulse = this.ctx.createOscillator();
+      pulse.type = 'sine';
+      pulse.frequency.setValueAtTime(110, now);
+      pulse.frequency.exponentialRampToValueAtTime(42, now + 0.28);
 
-      if (lastOsc) {
-        lastOsc.onended = () => {
-          for (let i = 0; i < cleanup.length; i++) {
-            try {
-              cleanup[i].disconnect();
-            } catch {
-              // ignore
-            }
-          }
-        };
-      }
+      const pGain = this.ctx.createGain();
+      pGain.gain.setValueAtTime(MIN_GAIN, now);
+      pGain.gain.linearRampToValueAtTime(0.15, now + 0.015);
+      pGain.gain.exponentialRampToValueAtTime(MIN_GAIN, now + 0.32);
+
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(this.output);
+
+      snap.connect(hp);
+      hp.connect(sGain);
+      sGain.connect(this.output);
+
+      pulse.connect(pGain);
+      pGain.connect(this.output);
+
+      noise.start(now, this.randomOffset(this.pinkBuffer));
+      snap.start(now, this.randomOffset(this.whiteBuffer));
+      pulse.start(now);
+
+      noise.stop(now + dur);
+      snap.stop(now + 0.1);
+      pulse.stop(now + 0.34);
+
+      noise.onended = () => {
+        try {
+          noise.disconnect();
+          bp.disconnect();
+          nGain.disconnect();
+          snap.disconnect();
+          hp.disconnect();
+          sGain.disconnect();
+          pulse.disconnect();
+          pGain.disconnect();
+        } catch {
+          // ignore
+        }
+      };
     } catch {
       // ignore
     }

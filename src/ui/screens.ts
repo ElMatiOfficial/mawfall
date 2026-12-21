@@ -1161,7 +1161,7 @@ export class ScreensUI {
         </label>
 
         <label class="settings-row">
-          <span>Choir Drone Volume</span>
+          <span>Swarm Ambience Volume</span>
           <span style="display:flex;align-items:center;gap:8px;">
             <input type="range" id="set-drone" min="0" max="100" value="${dronePct}"/>
             <span class="font-mono tabular" id="val-drone" style="min-width:38px;text-align:right;">${dronePct}%</span>

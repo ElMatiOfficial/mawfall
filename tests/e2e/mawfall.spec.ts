@@ -1,0 +1,241 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+
+const SHOTS_DIR = path.resolve(process.cwd(), 'docs/screenshots');
+
+function ensureShotsDir(): void {
+  fs.mkdirSync(SHOTS_DIR, { recursive: true });
+}
+
+interface DebugWindow extends Window {
+  __MAWFALL__?: {
+    world: {
+      tick: number;
+      phase: string;
+      biomass: number;
+      alarm: number;
+      willCap: number;
+      hive: { activeCount: number };
+      stats: { peakSwarm: number; totalSpawned: number };
+      musterX: number;
+      musterY: number;
+      targetX: number;
+      targetY: number;
+    };
+    session: {
+      screen: string;
+      autoplayEnabled: boolean;
+      debugEnabled: boolean;
+      save: {
+        conqueredPlanets: string[];
+        essence: number;
+        hasStarted: boolean;
+      };
+    };
+    renderer: {
+      atlasReady: Promise<void>;
+      camera: {
+        focusOn: (wx: number, wy: number, zoom?: number, instant?: boolean) => void;
+        clearCinematicTarget: () => void;
+      };
+    };
+    advanceSimSeconds: (seconds: number) => void;
+    startAutoplayPlanet: (planetId: 'oriel' | 'rimeholt' | 'vitrine', seed?: number) => void;
+    setF3Visible: (visible: boolean) => void;
+    setSimFreeze: (frozen: boolean) => void;
+  };
+}
+
+async function waitFrames(page: Page, count = 2): Promise<void> {
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        let left = n;
+        const step = () => {
+          if (--left <= 0) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    count
+  );
+}
+
+async function snap(page: Page, filename: string): Promise<void> {
+  await page.evaluate(() => (window as DebugWindow).__MAWFALL__?.setSimFreeze(true));
+  await waitFrames(page, 2);
+  await page.screenshot({ path: path.join(SHOTS_DIR, filename), animations: 'disabled' });
+  await page.evaluate(() => (window as DebugWindow).__MAWFALL__?.setSimFreeze(false));
+}
+
+test.describe('MAWFALL v0.1 End-to-End Campaign & Visual Verification', () => {
+  test.beforeAll(() => {
+    ensureShotsDir();
+  });
+
+  test('full campaign flow (Title -> Galaxy -> Briefing -> Landing -> Oriel 0/2/6/climax/LOD -> Tally -> Archive -> Continue) with zero console errors', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        errors.push(`console.error: ${msg.text()}`);
+      }
+    });
+    page.on('pageerror', (err) => {
+      errors.push(`pageerror: ${err.message}`);
+    });
+
+    // Clear prior localStorage cleanly before loading
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('mawfall_e2e_init')) {
+        localStorage.removeItem('mawfall_save_v1');
+        sessionStorage.setItem('mawfall_e2e_init', '1');
+      }
+    });
+
+    // 1. Title Screen
+    await page.goto('/?debug=1&seed=1337');
+    await page.evaluate(async () => {
+      const m = (window as DebugWindow).__MAWFALL__;
+      if (m) await m.renderer.atlasReady;
+    });
+    await expect(page.getByTestId('btn-begin')).toBeVisible();
+    await snap(page, '01-title.png');
+
+    // 2. Galaxy Map
+    await page.getByTestId('btn-begin').click();
+    await expect(page.getByTestId('planet-oriel')).toBeVisible();
+    await snap(page, '02-galaxy.png');
+
+    // 3. Oriel Briefing
+    await page.getByTestId('planet-oriel').click();
+    await expect(page.getByTestId('btn-descend')).toBeVisible();
+    await snap(page, '03-briefing.png');
+
+    // 4. Landing (The Whisper)
+    await page.getByTestId('btn-descend').click();
+    await expect(page.getByTestId('btn-drop-cysts')).toBeVisible();
+    await snap(page, '04-landing.png');
+
+    // 5. Drop Seed-Cysts & enable Autoplay for deterministic progression
+    await page.getByTestId('btn-drop-cysts').click();
+    await expect(page.getByTestId('hud-biomass')).toBeVisible();
+    await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      m.session.autoplayEnabled = true;
+      m.setF3Visible(false);
+      // Let 4s seed-cyst descent complete + 8s opening build
+      m.advanceSimSeconds(12);
+      m.renderer.camera.clearCinematicTarget();
+      m.renderer.camera.focusOn(Math.max(820, m.world.musterX), m.world.musterY, 0.92, true);
+    });
+    await snap(page, '05-oriel-0min.png');
+
+    // 6. Oriel at 2 sim-minutes
+    await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      m.advanceSimSeconds(108);
+      m.renderer.camera.clearCinematicTarget();
+      m.renderer.camera.focusOn(m.world.musterX + 180, m.world.musterY, 0.80, true);
+    });
+    await snap(page, '06-oriel-2min.png');
+
+    // 7. Oriel at 6 sim-minutes
+    await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      m.advanceSimSeconds(240);
+      m.renderer.camera.clearCinematicTarget();
+      const fx = m.world.musterX * 0.45 + m.world.targetX * 0.55;
+      const fy = m.world.musterY * 0.45 + m.world.targetY * 0.55;
+      m.renderer.camera.focusOn(fx, fy, 0.62, true);
+    });
+    await snap(page, '07-oriel-6min.png');
+
+    // 8. Advance in chunks to capture 10,000+ climax swarm with F3 overlay & LOD zoom-out
+    const climaxInfo = await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      let capturedHigh = false;
+      for (let step = 0; step < 36; step++) {
+        if (m.world.phase !== 'play') break;
+        m.advanceSimSeconds(10);
+        if (m.world.hive.activeCount >= 10_000) {
+          capturedHigh = true;
+          break;
+        }
+      }
+      m.setF3Visible(true);
+      m.renderer.camera.clearCinematicTarget();
+      const cx = m.world.musterX * 0.5 + m.world.targetX * 0.5;
+      const cy = m.world.musterY * 0.5 + m.world.targetY * 0.5;
+      m.renderer.camera.focusOn(cx, cy, 0.58, true);
+      return {
+        capturedHigh,
+        activeCount: m.world.hive.activeCount,
+        peakSwarm: m.world.stats.peakSwarm,
+        phase: m.world.phase,
+      };
+    });
+    expect(climaxInfo.peakSwarm).toBeGreaterThanOrEqual(8_000);
+    await expect(page.getByTestId('f3-overlay')).toBeVisible();
+    await snap(page, '08-oriel-climax-f3.png');
+
+    // 9. Zoom below 0.5x to capture liquid-tide LOD shader
+    await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      m.setF3Visible(false);
+      m.renderer.camera.focusOn(2048, 1280, 0.34, true);
+    });
+    await snap(page, '09-lod-tide.png');
+
+    // 10. Advance to victory -> Silence -> Tally screen
+    await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      for (let i = 0; i < 60; i++) {
+        if (m.world.phase === 'victory' || m.world.phase === 'defeat') break;
+        m.advanceSimSeconds(15);
+      }
+    });
+    await expect(page.getByTestId('tally-screen')).toBeVisible();
+    // Allow 950 ms counter roll-up animation to settle completely before screenshot
+    await page.waitForTimeout(1150);
+    await snap(page, '10-tally.png');
+
+    // 11. Enter The Archive, purchase an upgrade, verify persistence across reload
+    await page.getByTestId('btn-tally-archive').click();
+    await expect(page.getByTestId('archive-screen')).toBeVisible();
+    const buyBtn = page.locator('[data-upgrade-id]:not([disabled])').first();
+    await expect(buyBtn).toBeVisible();
+    await buyBtn.click();
+    await snap(page, '11-archive.png');
+
+    // Reload page and verify Continue restores conquered Oriel & unlocks Rimeholt
+    await page.reload();
+    await expect(page.getByTestId('btn-continue')).toBeVisible();
+    await page.getByTestId('btn-continue').click();
+    await expect(page.getByTestId('planet-rimeholt')).toBeVisible();
+    await expect(page.getByTestId('planet-rimeholt')).not.toHaveClass(/locked/);
+
+    // 12. Quick visual capture of Rimeholt & Vitrine biomes
+    await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      m.startAutoplayPlanet('rimeholt', 1337);
+      m.advanceSimSeconds(90);
+      m.renderer.camera.clearCinematicTarget();
+      m.renderer.camera.focusOn(1650, 720, 0.65, true);
+    });
+    await snap(page, '12-rimeholt.png');
+
+    await page.evaluate(() => {
+      const m = (window as DebugWindow).__MAWFALL__!;
+      m.startAutoplayPlanet('vitrine', 1337);
+      m.advanceSimSeconds(90);
+      m.renderer.camera.clearCinematicTarget();
+      m.renderer.camera.focusOn(2500, 1280, 0.62, true);
+    });
+    await snap(page, '13-vitrine.png');
+
+    expect(errors, `Unexpected browser errors:\n${errors.join('\n')}`).toEqual([]);
+  });
+});

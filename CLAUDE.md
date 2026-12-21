@@ -4,27 +4,28 @@
 - `npm run dev` — Vite dev server (`http://localhost:5173`)
 - `npm run build` — TypeScript check + Vite static production bundle (`base: /mawfall/`)
 - `npm run preview` — Preview production build locally
-- `npm test` — Vitest unit tests (`tests/sim/**/*.test.ts`, pure Node sim)
-- `npm run test:e2e` — Playwright end-to-end tests + visual verification screenshots
+- `npm test` — Vitest unit tests (`tests/sim/**/*.test.ts`, 36 tests, pure Node sim)
+- `npm run test:e2e` — Playwright end-to-end campaign tests + 13 visual verification screenshots (`docs/screenshots/`)
 - `npm run bench` — Headless Node sim benchmark (10,000 units + 400 defenders for 30s sim = 900 ticks; plus 25,000 stretch check)
 - `npm run art` — Parametric SVG generation (`art/gen/*.ts`) -> 2× Resvg rasterization -> packed texture atlas (`public/atlas.png`, `src/render/atlasData.ts`) + contact & silhouette sheets (`docs/art/`)
+- `npx tsx scripts/balance-check.ts` — Headless campaign autoplayer verification across Oriel, Rimeholt, and Vitrine
 - `npm run lint` — Strict TypeScript check (`tsc --noEmit`)
 
 *(On Windows PowerShell with restricted execution policy, run via `npm.cmd` / `npx.cmd`.)*
 
 ## Architecture
-- `src/sim/` — Pure TypeScript deterministic simulation (30 Hz fixed tick, mulberry32 RNG, zero DOM/WebGL imports).
-  - Preallocated Structure-of-Arrays (SoA) with dense active lists & free lists for up to 30,000 hive units and 3,000 defender entities.
-  - Counting-sort spatial hash (32 px cells, 6-neighbor separation cap).
-  - Bucket-queued Dijkstra flow fields on the 256×160 tile grid (16-entry LRU cache; finite high traversal cost on Ramparts so ground waves flow around breaches/open gates and automatically attack sealed walls).
-  - Visual/audio event ring buffers consumed by `src/render` and `src/audio` each frame.
-- `src/render/` — Custom WebGL2 instanced renderer (zero per-unit JS wrappers; direct SoA Float32Array packing into instanced GPU buffers):
-  - Pre-baked terrain texture, custom GLSL Bloom shader (noise-dithered frontier, 1.2s vein heartbeat toward nearest source, consumed desaturation, Scorch ash craters), instanced decals, instanced atlas sprites (with shadow pass & iridescent sheen), combat FX & 2,000 biomass motes, Hush rings, hex shield domes, conquest violet grading, and `<0.5×` zoom LOD liquid-tide glow shader.
-- `src/data/` — All game balance numbers, strains, structures, defenders, adaptations, genes, lore/comms/hints text, and planet layouts/generators (Oriel, Rimeholt, Vitrine). Balance tuning lives exclusively here.
-- `src/ui/` — Plain DOM & CSS HUD, screens (Title, Galaxy Map, Briefing, Landing, Silence, Tally, Archive, Pause, Settings), input handler, event feed, onboarding hints, F3 debug overlay.
-- `src/audio/` — Procedural Web Audio synthesis: 6–24 voice vowel-formant choir scaling with `log10(swarm)`, release swell, voice-capped SFX merged into rain/chatter textures, Hush static glitches, Scorch ducking.
-- `src/game/` — Campaign state machine, versioned `localStorage` save/load, headless autoplayer per planet.
-- `art/gen/` — Parametric SVG sprite generators + key art + favicon; rasterized by `scripts/build-atlas.ts` with `@resvg/resvg-js`.
+- `src/sim/` — Pure TypeScript deterministic simulation (30 Hz fixed tick, mulberry32 RNG, zero DOM/WebGL imports):
+  - `entities.ts`: Preallocated Structure-of-Arrays (SoA) with O(1) swap-remove dense active lists & free lists for up to 30,000 hive units and 3,000 defender entities.
+  - `spatialHash.ts`: Zero-allocation counting-sort spatial hash (32 px cells, 6-neighbor separation cap).
+  - `flowField.ts`: Bucketed Dial's algorithm Dijkstra flow fields on the 256×160 tile grid (16-entry LRU cache; finite high cost `35` on Ramparts so ground waves detour through breaches/open gates and automatically attack sealed walls).
+  - `bloom.ts`, `economy.ts`, `adaptation.ts`, `alarm.ts`, `combat.ts`, `defenderAI.ts`, `swarmControl.ts`, `simulation.ts`, `world.ts`: Full gameplay simulation + visual/audio event ring buffer.
+- `src/render/` — Custom WebGL2 instanced renderer (`drawArraysInstanced`, zero per-unit JS wrappers):
+  - Pre-baked 2048×1280 terrain texture (`terrainBaker.ts`), custom GLSL Bloom shader (`bloomShader.ts`: 3-octave fBm frontier dithering, 1.2s cardiac vein heartbeat toward nearest source, consumed desaturation, Scorch ash embers, conquest bruised-violet grading & spore haze), instanced atlas sprite batcher (`layers.ts`), `<0.5×` zoom liquid-tide additive glow LOD (`lod.ts`), unified 6-mode SDF FX batcher (`fx.ts`: tracers, acid spits, flame cones, mortar arcs + 1.2s shadows, Glasslance beams, hex Shield Mast domes, concentric Hush rings, Scorch shockwaves, 2,000 biomass motes, sinking splat decals).
+- `src/data/` — All tunable balance data: strains, structures, defenders, adaptations, Archive upgrades, genes, lore/comms/hints text, and seeded Oriel/Rimeholt/Vitrine layouts.
+- `src/ui/` — Pure DOM & CSS HUD, animated SVG Hollowmoon key art & toothed-maw wordmark (`keyArt.ts`), diff-updated event feed + onboarding hints (`feed.ts`), HUD + interactive 12 Hz minimap + structure inspector + F3 overlay (`hud.ts`), campaign screens & modals (`screens.ts`), desktop input controller (`input.ts`).
+- `src/audio/` — Pure Web Audio procedural synthesis (`choir.ts` 6–24 voice vowel-formant drone scaling with `log10(swarm)`, `sfx.ts` voice-capped procedural SFX + release swells + Scorch ducking, `mixer.ts`).
+- `src/game/` — Versioned `localStorage` persistence (`save.ts`), campaign state machine (`stateMachine.ts`), deterministic per-planet macro autoplayer (`autoplayer.ts`).
+- `art/gen/` — Parametric SVG generators for all 33 sprite types (78 animated frames) + favicon; packed by `scripts/build-atlas.ts` with `@resvg/resvg-js`.
 
 ## Conventions
 - **Strict Originality**: Zero names, designs, terms, or iconography from any external franchise.
@@ -33,15 +34,15 @@
 - **Zero per-tick allocations**: Hot loops in `src/sim/` operate solely on preallocated typed arrays.
 
 ## Debug Query Parameters
-- `?debug=1` — Enables F3 telemetry overlay and debug toolbar (add biomass, spawn units, reveal/jump, instant win/loss, 10× speed).
+- `?debug=1` — Enables F3 telemetry overlay and debug toolbar (`+1,000 B`, `+500 Skitterlings`, `Instant Win`, `Instant Loss`, `10× Speed`).
 - `?seed=<int>` — Fixed RNG seed for reproducible runs.
 - `?planet=oriel|rimeholt|vitrine` — Jump straight to planet landing/play.
 - `?autoplay=1` — Runs the scripted autoplayer live in browser.
 - `?stress=1` — Launches the 10,000-unit stress sandbox directly.
 
 ## Milestone Status
-- [x] M0 Foundation — complete (2.12 ms/tick @ 10k units, 4.72 ms/tick @ 25k units)
-- [ ] M1 Oriel vertical slice + Art pipeline — in progress (art pipeline & atlas complete)
-- [ ] M2 Death-Learning + Rimeholt + Campaign meta
-- [ ] M3 Spectacle + Audio + LOD + Deploy
-- [ ] M4 Vitrine + Cantor (stretch)
+- [x] M0 Foundation — complete (`2.12 ms/tick` @ 10k units, `4.72 ms/tick` @ 25k units)
+- [x] M1 Oriel vertical slice + Art pipeline — complete (78 frames / 1024×512 atlas, full Oriel playable loop)
+- [x] M2 Death-Learning + Rimeholt + Campaign meta — complete (5 adaptations, Bulwark/Delver/Murmur, Spine Wall, Galaxy Map, Archive, localStorage Continue)
+- [x] M3 Spectacle + Audio + LOD + Deploy — complete (24-voice Choir + SFX, Hollowmoon SVG key art, 20s Silence, `<0.5×` LOD liquid tide, Settings, GitHub Pages workflow)
+- [x] M4 Vitrine + Cantor (stretch) — complete (Glass rules, chime-coral, 16-angle Glasslances, Shield Masts, Mirror Scales reflection, Cantor hero)

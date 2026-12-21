@@ -157,7 +157,7 @@ export interface EconomyConfig {
 export const ECONOMY_CONFIG: EconomyConfig = {
   startingBiomass: 200,
   orbitFeedPerSec: 2,
-  baseAbsorptionPerSec: 0.02,
+  baseAbsorptionPerSec: 0.05,
   gutPoolBonus: 0.5,
   deepGutBonus: 1.0,
   gutMaxStacks: 3,
